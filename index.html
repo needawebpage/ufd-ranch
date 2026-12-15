@@ -367,22 +367,33 @@ ron.root.position.copy(P.pos); ron.root.rotation.y = P.face; ron.play('Idle');
 
 // belly glow: tint the tummy of each unicorn's own material, centred on a moving point
 function bellyGlow(root) {
+  // glowing jellybeans in the tummy: bright warm-white light shining through the lower belly, with pastel bean specks
   const U = {uGas: {value: 0}, uBelly: {value: new THREE.Vector3(0, -99, 0)}, uR: {value: 0.45}, uTime: {value: 0}};
   root.traverse(o => { if (!o.isMesh) return; o.material = o.material.clone();
     o.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform float uGas, uR, uTime; uniform vec3 uBelly;')
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          vec3 bd = (vWPos - uBelly) / vec3(uR, uR*0.8, uR*1.25);
-          float bm = 1.0 - smoothstep(0.35, 1.0, length(bd));
-          float bg = smoothstep(0.45, 1.0, uGas);
-          float bp = 0.65 + 0.35*sin(uTime*(2.5 + 5.0*bg));
-          vec3 bc = mix(vec3(1.0,0.28,0.75), vec3(0.72,0.36,1.0), 0.5 + 0.5*sin(uTime*1.3 + vWPos.y*6.0));
-          float ba = clamp(bm*bg*(0.6 + 0.35*bp), 0.0, 0.92);
-          diffuseColor.rgb = mix(diffuseColor.rgb, bc, ba*0.75);
-          totalEmissiveRadiance += bc*ba*(0.5 + 0.6*bp);`); };
-    o.material.customProgramCacheKey = () => 'belly'; });
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+          varying vec3 vWPos; uniform float uGas, uR, uTime; uniform vec3 uBelly;
+          float bh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }`)
+        .replace('#include <opaque_fragment>', `
+          vec3 bd = (vWPos - uBelly) / vec3(uR, uR * 0.62, uR * 1.15);
+          float bm = 1.0 - smoothstep(0.2, 1.0, length(bd));
+          bm *= 0.55 + 0.45 * smoothstep(0.15, -0.6, bd.y);              // strongest underneath
+          float bg = smoothstep(0.4, 0.95, uGas);
+          float bp = 0.8 + 0.2 * sin(uTime * (2.0 + 4.0 * bg));
+          vec3 cell = floor(vWPos * 26.0); float hb = bh(cell);
+          vec3 bean = hb < 0.25 ? vec3(1.0, 0.55, 0.8) : hb < 0.5 ? vec3(0.6, 0.85, 1.0) : hb < 0.75 ? vec3(1.0, 0.95, 0.55) : vec3(0.7, 1.0, 0.7);
+          float speck = step(0.62, bh(cell + 7.3)) * (1.0 - smoothstep(0.25, 0.5, length(fract(vWPos * 26.0) - 0.5)));
+          vec3 glowc = mix(vec3(1.0, 0.97, 0.92), bean, speck * 0.6) * (1.9 + 0.5 * bp);
+          float ga = clamp(bm * bg * bp, 0.0, 0.95);
+          outgoingLight = mix(outgoingLight, glowc, ga);
+          #include <opaque_fragment>`); };
+    o.material.customProgramCacheKey = () => 'belly2'; });
+  // soft light pooling on the ground under the tummy
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({map: dot, color: 0xfff0f6, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending}));
+  disc.position.y = 0.02; disc.renderOrder = 2; scene.add(disc); U.disc = disc;
   return U;
 }
 
@@ -394,7 +405,7 @@ const unicorns = HERD.map(([kind, sc, name, [x, z]]) => {
   const u = {...a, name, kind, scale: sc, pos: new THREE.Vector3(x, 0, z), rotY: Math.random() * 6, state: ST.WANDER, gas: Math.random() * 0.45,
     stall: -1, path: [], timer: Math.random() * 3, trough: null, followLeft: 0, repath: 0, speed: kind === 'billy' ? 1.0 : 1.25,
     r: kind === 'billy' ? 0.3 : 0.34 * sc / 1.45, stuck: 0, last: new THREE.Vector3(), anim: '', started: false,
-    belly: kind === 'billy' ? new THREE.Vector3(0, 0.36, 0.1) : new THREE.Vector3(0, 0.30, 0.06), bellyR: (kind === 'billy' ? 0.2 : 0.22) * sc * 1.45 };
+    belly: kind === 'billy' ? new THREE.Vector3(0, 0.32, 0.12) : new THREE.Vector3(0, 0.24, 0.04), bellyR: (kind === 'billy' ? 0.26 : 0.27) * sc };
   u.glow = bellyGlow(a.root); u.glow.uR.value = u.bellyR;
   a.play('Idle'); return u;
 });
@@ -537,7 +548,8 @@ function uniUpdate(u, dt) {
       if (followPath(u, dt)) { u.state = ST.WANDER; wander(u); } break;
   }
   u.root.position.copy(u.pos); u.root.rotation.y = u.rotY;
-  u.glow.uGas.value = u.gas; u.glow.uTime.value = gameT; u.glow.uBelly.value.copy(u.belly).multiplyScalar(u.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), u.rotY).add(u.pos);
+  u.glow.uGas.value = u.gas; u.glow.uTime.value = gameT;
+  { const g = THREE.MathUtils.smoothstep(u.gas, 0.4, 0.95); u.glow.disc.position.set(u.pos.x, 0.02, u.pos.z); u.glow.disc.scale.setScalar(0.55 * u.scale + 0.1); u.glow.disc.material.opacity = g * (0.55 + 0.15 * Math.sin(gameT * 5)); } u.glow.uBelly.value.copy(u.belly).multiplyScalar(u.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), u.rotY).add(u.pos);
 }
 
 // ---------------------------------------------------------------- input
