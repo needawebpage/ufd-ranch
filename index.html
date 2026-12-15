@@ -101,7 +101,8 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 // ---------------------------------------------------------------- assets
 const BLOB = {};
 const url = n => BLOB[n] || n;
-const SIZES = {'ranch.glb':7665396,'ron.glb':925200,'unicorn_blue.glb':1553872,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052};
+const SIZES = {'ranch.glb':7665396,'ron.glb':925200,'unicorn_blue.glb':1553872,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
+  'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724};
 const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 $(TOUCH ? 'howKeys' : 'howTouch').classList.add('hide');
@@ -213,11 +214,13 @@ const prog = (f, e) => { got[f] = e.loaded; const s = Object.values(got).reduce(
 const load = f => new Promise((res, rej) => loader.load(url(f), res, e => prog(f, e), rej));
 const texLoad = f => new Promise(res => new THREE.TextureLoader().load(url(f), t => { t.colorSpace = THREE.SRGBColorSpace; res(t); }));
 
-const [ranchG, ronG, uniG, billyG, troughG, fenceG, collide, nav, screenReady, screenRun] = await Promise.all([
+const [[ranchG, ronG, uniG, billyG, troughG, fenceG, collide, nav, screenReady, screenRun], propList] = await Promise.all([Promise.all([
   load('ranch.glb'), load('ron.glb'), load('unicorn_blue.glb'), load('billy.glb'), load('trough_long.glb'), load('fence_game.glb'),
   readPng(url('collide.png')), readPng(url('nav.png')), texLoad('decal_screen.png'), texLoad('screen_extracting.png')
-]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
+]), Promise.all(['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales'].map(n => load('p_' + n + '.glb')))]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
 SOLID = collide; NAV = nav;
+const PROP_NAMES = ['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales'];
+const propG = Object.fromEntries(PROP_NAMES.map((n, i) => [n, propList[i]]));
 
 // ---------------------------------------------------------------- the barn
 const ranch = ranchG.scene;
@@ -261,6 +264,50 @@ const troughs = GRID.troughs.map(([x, z, r], i) => {
     refill() { this.beans = 1; this.show(); } };
   tr.show(); return tr;
 });
+
+// ---------------------------------------------------------------- props: tools, feed, tack, crates
+// [model, x, z, turn (deg, 0 = facing the front doors), height off the floor, solid?]
+const PROPS = [
+  ['toolrack', -4.72, -1.5, 90, 0.5, false, 1.35],      // on the wall just inside the doors
+  ['jugpallet', -3.65, -3.0, 90, 0, true, 1.3],         // spare jellybean jugs by the door
+  ['wheelbarrow', -2.85, -0.9, 25, 0, true, 1.3],
+  ['haybales', 3.05, -0.95, -15, 0, true, 1.25],        // front right, by the doors
+  ['sacks', 2.75, -3.35, -40, 0, true, 1.3],
+  ['buckets', -4.35, -4.6, 60, 0, true, 1.35],          // stall 1
+  ['saddle', 4.25, -4.8, -90, 0, true, 1.3],            // stall 2
+  ['haybales', -4.2, -7.6, 80, 0, true, 1.2],           // stall 3
+  ['haybales', 4.2, -7.6, -80, 0, true, 1.2],           // stall 4
+  ['buckets', -4.35, -10.6, 120, 0, true, 1.35],        // stall 5
+  ['buckets', 4.35, -10.6, -60, 0, true, 1.35],         // stall 6
+  ['haybales', -4.2, -13.6, 100, 0, true, 1.2],         // stall 7
+  ['sacks', 4.2, -13.6, -100, 0, true, 1.35],           // stall 8
+  ['saddle', -4.25, -16.8, 90, 0, true, 1.3],           // stall 9
+  ['haybales', 4.2, -16.6, -70, 0, true, 1.2],          // stall 10
+  ['bottling', -4.35, -20.0, 90, 0, true, 1.3],         // extractor room: bottling bench
+  ['barrelpallet', 7.0, -21.6, -90, 0, true, 1.35],     // shipping spot behind the barn
+  ['crates', 6.9, -19.4, -75, 0, true, 1.35],
+  ['crates', 7.8, -23.7, -20, 0, true, 1.35],
+  ['haybales', 6.6, -16.9, 10, 0, true, 1.2],
+  ['sacks', -12.9, -6.6, 40, 0, true, 1.35],            // by the west trough
+  ['sacks', 13.6, -3.4, -30, 0, true, 1.35],            // by the east trough
+  ['wheelbarrow', 13.8, -13.2, 70, 0, true, 1.3],
+];
+function solidify(x, z, w, d, rot) {   // make a prop solid: mark it on the walk map and the unicorns' path map
+  const c = Math.cos(rot), s = Math.sin(rot), R = Math.hypot(w, d) / 2 + 0.5;
+  const inBox = (px, pz, grow) => { const dx = px - x, dz = pz - z; const lx = dx * c - dz * s, lz = dx * s + dz * c;
+    return Math.abs(lx) <= w / 2 + grow && Math.abs(lz) <= d / 2 + grow; };
+  for (let pz = z - R; pz <= z + R; pz += GRID.cell) for (let px = x - R; px <= x + R; px += GRID.cell) {
+    if (!inBox(px, pz, 0)) continue; const ix = Math.floor((px - GRID.x0) / GRID.cell), iz = Math.floor((pz - GRID.z0) / GRID.cell);
+    if (ix >= 0 && iz >= 0 && ix < GRID.w && iz < GRID.h) SOLID[iz * GRID.w + ix] = 1; }
+  for (let pz = z - R; pz <= z + R; pz += GRID.navcell / 2) for (let px = x - R; px <= x + R; px += GRID.navcell / 2) {
+    if (!inBox(px, pz, 0.4)) continue; const [i, j] = toCell(px, pz); if (i >= 0 && j >= 0 && i < GRID.nw && j < GRID.nh) NAV[j * GRID.nw + i] = 0; }
+}
+for (const [n, x, z, deg, y, solid, sc = 1] of PROPS) {
+  const g = propG[n]; if (!g) continue;
+  const o = g.scene.clone(true); o.position.set(x, y, z); o.rotation.y = THREE.MathUtils.degToRad(deg); o.scale.setScalar(sc);
+  o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); scene.add(o);
+  if (solid) { const b = new THREE.Box3().setFromObject(g.scene); const sz = b.getSize(new THREE.Vector3()); solidify(x, z, sz.x * 0.9 * sc, sz.z * 0.9 * sc, o.rotation.y); }
+}
 
 // ---------------------------------------------------------------- the Fart Extractor
 const mach = ranch.getObjectByName('EXTRACTOR_machine');
