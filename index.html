@@ -43,20 +43,21 @@ button{font-family:inherit}
 .big[aria-pressed=true]{transform:translateY(3px);box-shadow:0 2px 0 var(--pinkd);background:#ffc9df}
 #hint{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--night);color:#fff;border-radius:12px;
   padding:6px 12px;font-size:13px;pointer-events:none;white-space:nowrap;max-width:calc(100vw - 230px);overflow:hidden;text-overflow:ellipsis}
-#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#8cc8f0,#f6c9a8 60%,#f4a6c4);z-index:10;padding:16px}
-#card{background:var(--cream);border:4px solid var(--pink);border-radius:24px;padding:18px 22px;text-align:center;max-width:430px;width:100%;box-shadow:0 6px 0 var(--pinkd)}
-#card h1{margin:0;font-size:34px;line-height:1;font-weight:700;letter-spacing:.01em}
-#card h1 span{color:#e0679c}
-#card p{margin:8px 0 0;font-size:15px}
-#bar{height:12px;width:100%;background:#f3dfe8;border-radius:6px;overflow:hidden;margin-top:14px}
-#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--blue));transition:width .2s}
-#pct{font-size:13px;margin-top:6px;opacity:.8}
-#go{margin-top:14px;min-height:54px;width:100%;border-radius:27px;border:4px solid #fff;background:var(--pink);font-size:21px;font-weight:700;color:var(--ink);
-  box-shadow:0 5px 0 var(--pinkd);cursor:pointer}
-#go:disabled{opacity:.45}
-#go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.how{text-align:left;font-size:14px;margin-top:12px;background:#fdebf3;border-radius:14px;padding:8px 12px}
+#start{position:fixed;inset:0;z-index:10;background:#f6c9a8 url(title.jpg) 60% 0%/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+  padding:0 16px calc(18px + env(safe-area-inset-bottom))}
+#card{width:min(380px,100%);text-align:center}
+#card h1,#card>p{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#bar{height:10px;width:100%;background:rgba(255,255,255,.7);border-radius:6px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff7fbf,#6cc6ff);transition:width .2s}
+#pct{font-size:13px;margin-top:5px;color:#fff;text-shadow:0 1px 3px rgba(60,20,50,.8);font-weight:600}
+#go{margin-top:8px;min-height:58px;width:100%;border-radius:29px;border:4px solid #fff;background:linear-gradient(#ff8dc4,#f05fa6);font-size:24px;font-weight:700;
+  color:#fff;letter-spacing:.06em;text-shadow:0 2px 0 #c2407e;box-shadow:0 6px 0 #c2407e,0 10px 22px rgba(0,0,0,.25);cursor:pointer}
+#go:disabled{filter:grayscale(.4) brightness(.95);opacity:.8}
+#go:focus-visible{outline:3px solid #3a1f33;outline-offset:3px}
+.how{text-align:left;font-size:13px;margin-top:10px;background:rgba(255,247,238,.9);border-radius:14px;padding:7px 11px}
 .how b{font-weight:600}
+@media (max-height:430px){#go{min-height:48px;font-size:20px}.how{display:none}}
+@media (orientation:portrait){#start{background-position:88% 0%}}
 #rot{position:fixed;inset:auto 0 calc(120px + env(safe-area-inset-bottom)) 0;text-align:center;pointer-events:none}
 #rot span{background:var(--night);color:#fff;border-radius:12px;padding:5px 10px;font-size:13px}
 #toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);background:var(--cream);border:4px solid var(--pink);border-radius:20px;
@@ -101,7 +102,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 // ---------------------------------------------------------------- assets
 const BLOB = {};
 const url = n => BLOB[n] || n;
-const SIZES = {'ranch.glb':7665396,'ron.glb':925200,'unicorn_blue.glb':1553872,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
+const SIZES = {'ranch.glb':7665396,'ron.glb':925200,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
   'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724};
 const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -215,7 +216,7 @@ const load = f => new Promise((res, rej) => loader.load(url(f), res, e => prog(f
 const texLoad = f => new Promise(res => new THREE.TextureLoader().load(url(f), t => { t.colorSpace = THREE.SRGBColorSpace; res(t); }));
 
 const [[ranchG, ronG, uniG, billyG, troughG, fenceG, collide, nav, screenReady, screenRun], propList] = await Promise.all([Promise.all([
-  load('ranch.glb'), load('ron.glb'), load('unicorn_blue.glb'), load('billy.glb'), load('trough_long.glb'), load('fence_game.glb'),
+  load('ranch.glb'), load('ron.glb'), load('unicorn_dusty.glb'), load('billy.glb'), load('trough_long.glb'), load('fence_game.glb'),
   readPng(url('collide.png')), readPng(url('nav.png')), texLoad('decal_screen.png'), texLoad('screen_extracting.png')
 ]), Promise.all(['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales'].map(n => load('p_' + n + '.glb')))]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
 SOLID = collide; NAV = nav;
@@ -466,33 +467,34 @@ function bellyGlow(root) {
         .replace('#include <opaque_fragment>', `
           vec3 bd = (vWPos - uBelly) / vec3(uR, uR * 0.62, uR * 1.15);
           float bm = 1.0 - smoothstep(0.2, 1.0, length(bd));
-          bm *= 0.55 + 0.45 * smoothstep(0.15, -0.6, bd.y);              // strongest underneath
-          float bg = smoothstep(0.4, 0.95, uGas);
+          bm *= 0.75 + 0.25 * smoothstep(0.3, -0.6, bd.y);               // strongest low on the belly
+          float bg = smoothstep(0.35, 0.85, uGas);
           float bp = 0.8 + 0.2 * sin(uTime * (2.0 + 4.0 * bg));
           vec3 cell = floor(vWPos * 26.0); float hb = bh(cell);
           vec3 bean = hb < 0.25 ? vec3(1.0, 0.55, 0.8) : hb < 0.5 ? vec3(0.6, 0.85, 1.0) : hb < 0.75 ? vec3(1.0, 0.95, 0.55) : vec3(0.7, 1.0, 0.7);
           float speck = step(0.62, bh(cell + 7.3)) * (1.0 - smoothstep(0.25, 0.5, length(fract(vWPos * 26.0) - 0.5)));
-          vec3 glowc = mix(vec3(1.0, 0.97, 0.92), bean, speck * 0.6) * (1.9 + 0.5 * bp);
-          float ga = clamp(bm * bg * bp, 0.0, 0.95);
+          float ember = 0.75 + 0.25 * sin(uTime * 9.0 + vWPos.x * 20.0) * sin(uTime * 5.3 + vWPos.z * 17.0);
+          vec3 glowc = mix(mix(vec3(0.95, 0.2, 0.02), vec3(1.0, 0.45, 0.06), ember), bean, speck * 0.35) * (0.8 + 0.25 * bp) * (0.85 + 0.15 * ember);
+          float ga = clamp(bm * bg * (0.75 + 0.25 * bp), 0.0, 0.85);
           outgoingLight = mix(outgoingLight, glowc, ga);
           #include <opaque_fragment>`); };
     o.material.customProgramCacheKey = () => 'belly2'; });
   // soft light pooling on the ground under the tummy
   const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({map: dot, color: 0xfff0f6, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending}));
+    new THREE.MeshBasicMaterial({map: dot, color: 0xffa050, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending}));
   disc.position.y = 0.02; disc.renderOrder = 2; scene.add(disc); U.disc = disc;
   return U;
 }
 
 const ST = {WANDER: 0, EAT: 1, FOLLOW: 2, STALLED: 3, EXTRACT: 4, LEAVE: 5};
-const HERD = [['blue', 1.45, 'Bluebell', [9, -2]], ['blue', 1.35, 'Sprinkles', [14, -14]], ['blue', 1.5, 'Biscuit', [-12, -4]],
-              ['blue', 1.4, 'Gumdrop', [-10, -20]], ['billy', 1.0, 'Billy', [3.5, 6]]];
+const HERD = [['blue', 0.56, 'Bluebell', [9, -2]], ['blue', 0.5, 'Sprinkles', [14, -14]], ['blue', 0.6, 'Biscuit', [-12, -4]],
+              ['blue', 0.53, 'Gumdrop', [-10, -20]], ['billy', 1.0, 'Billy', [3.5, 6]]];
 const unicorns = HERD.map(([kind, sc, name, [x, z]]) => {
   const a = actor(kind === 'billy' ? billyG : uniG, sc); scene.add(a.root);
   const u = {...a, name, kind, scale: sc, pos: new THREE.Vector3(x, 0, z), rotY: Math.random() * 6, state: ST.WANDER, gas: Math.random() * 0.45,
     stall: -1, path: [], timer: Math.random() * 3, trough: null, followLeft: 0, repath: 0, speed: kind === 'billy' ? 1.0 : 1.25,
-    r: kind === 'billy' ? 0.32 : 0.44 * sc / 1.45, stuck: 0, last: new THREE.Vector3(), anim: '', started: false,
-    belly: kind === 'billy' ? new THREE.Vector3(0, 0.32, 0.12) : new THREE.Vector3(0, 0.24, 0.04), bellyR: (kind === 'billy' ? 0.26 : 0.27) * sc };
+    r: kind === 'billy' ? 0.32 : 0.76 * sc, stuck: 0, last: new THREE.Vector3(), anim: '', started: false,
+    belly: kind === 'billy' ? new THREE.Vector3(0, 0.32, 0.12) : new THREE.Vector3(0, 0.55, 0.1), bellyR: kind === 'billy' ? 0.26 : 0.95 * sc };
   u.glow = bellyGlow(a.root); u.glow.uR.value = u.bellyR;
   a.root.traverse(o => { if (o.isBone && (kind === 'billy' ? o.name === 'neck' : o.name === 'Head')) u.head = o; });
   u.eatW = 0; u.eating = false;
@@ -559,7 +561,7 @@ function walkTo(u, p, spd, dt, run = false) {
   const s = Math.min(spd, d / Math.max(dt, 1e-3));
   uniMove(u, dx / d * s, dz / d * s, dt);
   u.rotY = lerpAngle(u.rotY, Math.atan2(dx, dz), Math.min(1, dt * 6));
-  setAnim(u, run ? 'Run' : 'Walk', run ? s / 2.4 : s / 1.1); return false;
+  setAnim(u, run ? 'Run' : 'Walk', u.kind === 'billy' ? (run ? s / 2.4 : s / 1.1) : Math.min(3, run ? s / 1.0 : s / 0.5)); return false;
 }
 const _eq = new THREE.Quaternion(), EAT_AXIS = new THREE.Vector3(1, 0, 0);
 
@@ -648,7 +650,7 @@ function uniUpdate(u, dt) {
   }
   u.root.position.copy(u.pos); u.root.rotation.y = u.rotY;
   u.glow.uGas.value = u.gas; u.glow.uTime.value = gameT;
-  { const g = THREE.MathUtils.smoothstep(u.gas, 0.4, 0.95); u.glow.disc.position.set(u.pos.x, 0.02, u.pos.z); u.glow.disc.scale.setScalar(0.55 * u.scale + 0.1); u.glow.disc.material.opacity = g * (0.55 + 0.15 * Math.sin(gameT * 5)); } u.glow.uBelly.value.copy(u.belly).multiplyScalar(u.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), u.rotY).add(u.pos);
+  { const g = THREE.MathUtils.smoothstep(u.gas, 0.4, 0.95); u.glow.disc.position.set(u.pos.x, 0.02, u.pos.z); u.glow.disc.scale.setScalar(u.kind === 'billy' ? 0.65 : 1.2 * u.scale + 0.1); u.glow.disc.material.opacity = g * (0.55 + 0.15 * Math.sin(gameT * 5)); } u.glow.uBelly.value.copy(u.belly).multiplyScalar(u.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), u.rotY).add(u.pos);
 }
 
 // ---------------------------------------------------------------- input
@@ -763,7 +765,7 @@ renderer.setAnimationLoop(tick);
 addEventListener('resize', () => { fitFov(); renderer.setSize(innerWidth, innerHeight); $('rot').classList.toggle('hide', !(TOUCH && innerWidth < innerHeight && started)); });
 
 // ---------------------------------------------------------------- start
-const go = $('go'); go.disabled = false; go.textContent = 'Play'; $('pct').textContent = 'Ready';
+const go = $('go'); go.disabled = false; go.textContent = 'PLAY'; $('pct').textContent = 'Ready';
 window.__ufd = {bag, handBone, sim: (sec) => { for (let i = 0; i < sec * 30; i++) { simStep(1 / 30); ron.mixer.update(1 / 30); unicorns.forEach(u => u.mixer.update(1 / 30)); } }, keys, P, unicorns, X, troughs, stallOwner, say, start: () => begin(), camera, renderer, scene, ST};
 function begin() {
   if (started) return; started = true; $('start').remove();
