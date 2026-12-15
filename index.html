@@ -101,7 +101,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 // ---------------------------------------------------------------- assets
 const BLOB = {};
 const url = n => BLOB[n] || n;
-const SIZES = {'ranch.glb':7665396,'ron.glb':974196,'unicorn_blue.glb':1553872,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052};
+const SIZES = {'ranch.glb':7665396,'ron.glb':925200,'unicorn_blue.glb':1553872,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052};
 const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 $(TOUCH ? 'howKeys' : 'howTouch').classList.add('hide');
@@ -364,6 +364,38 @@ function actor(gltf, scale) {
 const ron = actor(ronG, 1.17); scene.add(ron.root);
 const P = {pos: new THREE.Vector3(0, 0, 7), face: Math.PI, yaw: 0, pitch: -0.2, shaking: false, walk: 1.35, run: 3.4, r: 0.32};
 ron.root.position.copy(P.pos); ron.root.rotation.y = P.face; ron.play('Idle');
+
+// Ron's bag of jellybeans: a little pink drawstring sack hanging from his right hand
+const bag = new THREE.Group();
+{
+  const prof = [[0.0,0.0],[0.055,0.004],[0.085,0.025],[0.098,0.06],[0.096,0.1],[0.085,0.135],[0.06,0.158],[0.034,0.17],[0.03,0.185],[0.048,0.205],[0.04,0.214]]
+    .map(([r, y]) => new THREE.Vector2(r, y));
+  const cloth = new THREE.MeshStandardMaterial({color: 0xf59ac2, roughness: 0.85});
+  const sack = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), cloth); sack.castShadow = true; bag.add(sack);
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.008, 8, 18), new THREE.MeshStandardMaterial({color: 0xfff3c4, roughness: 0.6}));
+  tie.rotation.x = Math.PI / 2; tie.position.y = 0.172; bag.add(tie);
+  // a label patch and a few jellybeans peeking out the top
+  const patch = new THREE.Mesh(new THREE.CircleGeometry(0.034, 20), new THREE.MeshStandardMaterial({color: 0xfff7ee, roughness: 0.7}));
+  patch.position.set(0, 0.085, 0.0975); bag.add(patch);
+  const beanGeo = new THREE.CapsuleGeometry(0.009, 0.012, 4, 8);
+  [[0xff6fae, -0.012, 0.0], [0x7fd0ff, 0.013, 0.008], [0xffe066, 0.0, -0.012], [0x8be38b, 0.01, -0.006]].forEach(([c, x, z], i) => {
+    const b = new THREE.Mesh(beanGeo, new THREE.MeshStandardMaterial({color: c, roughness: 0.35})); b.position.set(x, 0.216 + (i % 2) * 0.006, z); b.rotation.set(i, i * 2, 0.6 * i); bag.add(b); });
+  const pBean = (c, x, z) => { const b = new THREE.Mesh(beanGeo, new THREE.MeshStandardMaterial({color: c, roughness: 0.35})); b.position.set(x, 0.09, z); b.rotation.z = Math.PI / 2; return b; };
+  bag.add(pBean(0xff6fae, -0.012, 0.1), pBean(0x7fd0ff, 0.012, 0.1));
+}
+bag.scale.setScalar(1.3); scene.add(bag);
+const handBone = (() => { let h = null; ron.root.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) h = o; }); return h; })();
+const _hp = new THREE.Vector3();
+function updateBag(time) {
+  if (!handBone) return;
+  ron.root.updateMatrixWorld(true); handBone.getWorldPosition(_hp);
+  // hangs from the fist; swings with his stride, jiggles hard when he shakes it
+  const shake = P.shaking ? 1 : 0;
+  // push it out to the side of his body so it hangs clear of his leg
+  const ox = _hp.x - P.pos.x, oz = _hp.z - P.pos.z, ol = Math.hypot(ox, oz) || 1;
+  bag.position.set(_hp.x + ox / ol * 0.11, _hp.y - 0.3 + Math.abs(Math.sin(time * 18)) * 0.06 * shake, _hp.z + oz / ol * 0.11);
+  bag.rotation.set(Math.sin(time * 18) * 0.35 * shake, P.face, Math.sin(time * 23) * 0.3 * shake + Math.sin(time * 3) * 0.04);
+}
 
 // belly glow: tint the tummy of each unicorn's own material, centred on a moving point
 function bellyGlow(root) {
@@ -656,7 +688,7 @@ function tick() {
     frames++; fpsT += dt; if (fpsT > 3) { const fps = frames / fpsT; frames = 0; fpsT = 0;
       if (fps < 24 && renderer.getPixelRatio() > 0.75) { renderer.setPixelRatio(Math.max(0.75, renderer.getPixelRatio() - 0.25)); renderer.setSize(innerWidth, innerHeight); } }
   } else { camera.position.set(-7.2 + Math.sin(time * 0.15) * 2, 2.2, 12); camera.lookAt(0, 2.6, -3); updateExtractor(dt, time); }
-  ron.mixer.update(dt); for (const u of unicorns) { u.mixer.update(dt); if (!started) { u.root.position.copy(u.pos); u.root.rotation.y = u.rotY; } }
+  ron.mixer.update(dt); updateBag(clock.elapsedTime); for (const u of unicorns) { u.mixer.update(dt); if (!started) { u.root.position.copy(u.pos); u.root.rotation.y = u.rotY; } }
   const pulse = 1.5 + Math.sin(time * 3) * 0.5; glowSigns.forEach(m => m.emissiveIntensity = pulse);
   renderer.render(scene, camera);
 }
@@ -665,7 +697,7 @@ addEventListener('resize', () => { fitFov(); renderer.setSize(innerWidth, innerH
 
 // ---------------------------------------------------------------- start
 const go = $('go'); go.disabled = false; go.textContent = 'Play'; $('pct').textContent = 'Ready';
-window.__ufd = {sim: (sec) => { for (let i = 0; i < sec * 30; i++) { simStep(1 / 30); ron.mixer.update(1 / 30); unicorns.forEach(u => u.mixer.update(1 / 30)); } }, keys, P, unicorns, X, troughs, stallOwner, say, start: () => begin(), camera, renderer, scene, ST};
+window.__ufd = {bag, handBone, sim: (sec) => { for (let i = 0; i < sec * 30; i++) { simStep(1 / 30); ron.mixer.update(1 / 30); unicorns.forEach(u => u.mixer.update(1 / 30)); } }, keys, P, unicorns, X, troughs, stallOwner, say, start: () => begin(), camera, renderer, scene, ST};
 function begin() {
   if (started) return; started = true; $('start').remove();
   $('stats').classList.remove('hide'); if (TOUCH) $('btns').classList.remove('hide'); if (canFs) fsBtn.classList.remove('hide');
