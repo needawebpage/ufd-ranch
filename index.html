@@ -103,7 +103,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const BLOB = {};
 const url = n => BLOB[n] || n;
 const SIZES = {'ranch.glb':7665396,'ron.glb':925200,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
-  'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724};
+  'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724,'p_sack.glb':206224};
 const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 $(TOUCH ? 'howKeys' : 'howTouch').classList.add('hide');
@@ -218,9 +218,9 @@ const texLoad = f => new Promise(res => new THREE.TextureLoader().load(url(f), t
 const [[ranchG, ronG, uniG, billyG, troughG, fenceG, collide, nav, screenReady, screenRun], propList] = await Promise.all([Promise.all([
   load('ranch.glb'), load('ron.glb'), load('unicorn_dusty.glb'), load('billy.glb'), load('trough_long.glb'), load('fence_game.glb'),
   readPng(url('collide.png')), readPng(url('nav.png')), texLoad('decal_screen.png'), texLoad('screen_extracting.png')
-]), Promise.all(['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales'].map(n => load('p_' + n + '.glb')))]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
+]), Promise.all(['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack'].map(n => load('p_' + n + '.glb')))]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
 SOLID = collide; NAV = nav;
-const PROP_NAMES = ['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales'];
+const PROP_NAMES = ['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack'];
 const propG = Object.fromEntries(PROP_NAMES.map((n, i) => [n, propList[i]]));
 
 // ---------------------------------------------------------------- the barn
@@ -310,6 +310,22 @@ for (const [n, x, z, deg, y, solid, sc = 1] of PROPS) {
   if (solid) { const b = new THREE.Box3().setFromObject(g.scene); const sz = b.getSize(new THREE.Vector3()); solidify(x, z, sz.x * 0.9 * sc, sz.z * 0.9 * sc, o.rotation.y); }
 }
 
+// ---------------------------------------------------------------- straw bedding on every stall floor
+{
+  const st = new THREE.TextureLoader().load(url('straw.webp')); st.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshStandardMaterial({map: st, transparent: true, alphaTest: 0.35, roughness: 1, depthWrite: true});
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  for (let i = 1; i <= 10; i++) {
+    const r = { x0: i % 2 === 0 ? 2.15 : -5.0, z0: -(4 + ((i - 1) >> 1) * 3 + 3) };
+    for (let k = 0; k < 3; k++) {   // a few overlapping drifts so it doesn't look like one flat sticker
+      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true;
+      const w = 1.7 + Math.random() * 0.8;
+      m.scale.set(w, 1, w * (0.8 + Math.random() * 0.3)); m.rotation.y = Math.random() * Math.PI * 2;
+      m.position.set(r.x0 + 0.5 + Math.random() * 1.85, 0.03 + k * 0.004, r.z0 + 0.5 + Math.random() * 2.0); scene.add(m);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- the Fart Extractor
 const mach = ranch.getObjectByName('EXTRACTOR_machine');
 mach.updateMatrixWorld(true);
@@ -321,14 +337,14 @@ const X = {
 X.booth.y = 0;
 X.exit = mach.localToWorld(new THREE.Vector3(-1.2, 0, 2.2)); X.exit.y = 0;
 const tankMat = new THREE.ShaderMaterial({
-  transparent: false, uniforms: {level: {value: X.level}, swirl: {value: 0}, time: {value: 0}, halfH: {value: 0.64}},
+  transparent: true, depthWrite: false, uniforms: {level: {value: X.level}, swirl: {value: 0}, time: {value: 0}, halfH: {value: 0.64}},
   vertexShader: `varying vec3 lp; void main(){ lp = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `uniform float level, swirl, time, halfH; varying vec3 lp;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
     vec3 rainbow(float h){ return 0.5 + 0.5*cos(6.2832*(h + vec3(0.0,0.33,0.67))); }
     void main(){
       float u = atan(lp.z, lp.x)/6.2832 + 0.5; float h = clamp((lp.y + halfH)/(2.0*halfH), 0.0, 1.0); float t = time;
-      vec3 glass = vec3(0.16,0.14,0.24)*(0.8 + 0.4*h);
+      vec3 glass = mix(vec3(0.86,0.8,0.95), vec3(1.0,0.86,0.93), h);
       float surf = level + swirl*0.025*sin(u*25.0 - t*6.0);
       float inD = 1.0 - smoothstep(surf - 0.012, surf + 0.012, h);
       vec3 dust = rainbow(h*0.9 + u*0.35 + t*(0.01 + swirl*0.6))*(0.75 + 0.25*sin(u*40.0 + h*30.0));
@@ -338,7 +354,8 @@ const tankMat = new THREE.ShaderMaterial({
       vec3 sc = rainbow(u*2.0 + h + t*0.5)*rib*swirl;
       vec3 col = mix(glass, dust*1.15, inD) + sc*1.6*(1.0 - inD*0.4) + vec3(tw)*inD;
       float hl = (1.0 - smoothstep(0.0, 0.012, abs(u - 0.18)))*0.35 + (1.0 - smoothstep(0.0, 0.005, abs(u - 0.21)))*0.25;
-      gl_FragColor = vec4(col + vec3(hl), 1.0);
+      float alpha = mix(0.28 + 0.5*hl, 1.0, clamp(inD + rib*swirl*0.9, 0.0, 1.0));
+      gl_FragColor = vec4(col + vec3(hl), alpha);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
@@ -421,25 +438,10 @@ const ron = actor(ronG, 1.17); scene.add(ron.root);
 const P = {pos: new THREE.Vector3(0, 0, 7), face: Math.PI, yaw: 0, pitch: -0.2, shaking: false, walk: 1.35, run: 3.4, r: 0.32};
 ron.root.position.copy(P.pos); ron.root.rotation.y = P.face; ron.play('Idle');
 
-// Ron's bag of jellybeans: a little pink drawstring sack hanging from his right hand
+// Ron's bag of jellybeans: the pink mesh drawstring sack, gripped at the tie in his right hand
 const bag = new THREE.Group();
-{
-  const prof = [[0.0,0.0],[0.055,0.004],[0.085,0.025],[0.098,0.06],[0.096,0.1],[0.085,0.135],[0.06,0.158],[0.034,0.17],[0.03,0.185],[0.048,0.205],[0.04,0.214]]
-    .map(([r, y]) => new THREE.Vector2(r, y));
-  const cloth = new THREE.MeshStandardMaterial({color: 0xf59ac2, roughness: 0.85});
-  const sack = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), cloth); sack.castShadow = true; bag.add(sack);
-  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.008, 8, 18), new THREE.MeshStandardMaterial({color: 0xfff3c4, roughness: 0.6}));
-  tie.rotation.x = Math.PI / 2; tie.position.y = 0.172; bag.add(tie);
-  // a label patch and a few jellybeans peeking out the top
-  const patch = new THREE.Mesh(new THREE.CircleGeometry(0.034, 20), new THREE.MeshStandardMaterial({color: 0xfff7ee, roughness: 0.7}));
-  patch.position.set(0, 0.085, 0.0975); bag.add(patch);
-  const beanGeo = new THREE.CapsuleGeometry(0.009, 0.012, 4, 8);
-  [[0xff6fae, -0.012, 0.0], [0x7fd0ff, 0.013, 0.008], [0xffe066, 0.0, -0.012], [0x8be38b, 0.01, -0.006]].forEach(([c, x, z], i) => {
-    const b = new THREE.Mesh(beanGeo, new THREE.MeshStandardMaterial({color: c, roughness: 0.35})); b.position.set(x, 0.216 + (i % 2) * 0.006, z); b.rotation.set(i, i * 2, 0.6 * i); bag.add(b); });
-  const pBean = (c, x, z) => { const b = new THREE.Mesh(beanGeo, new THREE.MeshStandardMaterial({color: c, roughness: 0.35})); b.position.set(x, 0.09, z); b.rotation.z = Math.PI / 2; return b; };
-  bag.add(pBean(0xff6fae, -0.012, 0.1), pBean(0x7fd0ff, 0.012, 0.1));
-}
-bag.scale.setScalar(1.3); scene.add(bag);
+{ const sk = propG.sack.scene.clone(true); sk.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); o.material.color.multiplyScalar(1.25); o.material.emissive = new THREE.Color(0x3a1028); } }); bag.add(sk); }
+bag.scale.setScalar(1.35); scene.add(bag);
 const handBone = (() => { let h = null; ron.root.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) h = o; }); return h; })();
 const _hp = new THREE.Vector3();
 function updateBag(time) {
@@ -447,9 +449,9 @@ function updateBag(time) {
   ron.root.updateMatrixWorld(true); handBone.getWorldPosition(_hp);
   // hangs from the fist; swings with his stride, jiggles hard when he shakes it
   const shake = P.shaking ? 1 : 0;
-  // push it out to the side of his body so it hangs clear of his leg
+  // hang it from his fist: the tie sits in his hand, the sack just clear of his leg
   const ox = _hp.x - P.pos.x, oz = _hp.z - P.pos.z, ol = Math.hypot(ox, oz) || 1;
-  bag.position.set(_hp.x + ox / ol * 0.11, _hp.y - 0.3 + Math.abs(Math.sin(time * 18)) * 0.06 * shake, _hp.z + oz / ol * 0.11);
+  bag.position.set(_hp.x + ox / ol * 0.06, _hp.y - 0.36 + Math.abs(Math.sin(time * 18)) * 0.05 * shake, _hp.z + oz / ol * 0.06);
   bag.rotation.set(Math.sin(time * 18) * 0.35 * shake, P.face, Math.sin(time * 23) * 0.3 * shake + Math.sin(time * 3) * 0.04);
 }
 
@@ -487,8 +489,8 @@ function bellyGlow(root) {
 }
 
 const ST = {WANDER: 0, EAT: 1, FOLLOW: 2, STALLED: 3, EXTRACT: 4, LEAVE: 5};
-const HERD = [['blue', 0.56, 'Bluebell', [9, -2]], ['blue', 0.5, 'Sprinkles', [14, -14]], ['blue', 0.6, 'Biscuit', [-12, -4]],
-              ['blue', 0.53, 'Gumdrop', [-10, -20]], ['billy', 1.0, 'Billy', [3.5, 6]]];
+const HERD = [['blue', 0.56, 'Windy', [9, -2]], ['blue', 0.5, 'Toots', [14, -14]], ['blue', 0.6, 'Rumble', [-12, -4]],
+              ['blue', 0.53, 'Puffy', [-10, -20]], ['billy', 1.0, 'Billy', [3.5, 6]]];
 const unicorns = HERD.map(([kind, sc, name, [x, z]]) => {
   const a = actor(kind === 'billy' ? billyG : uniG, sc); scene.add(a.root);
   const u = {...a, name, kind, scale: sc, pos: new THREE.Vector3(x, 0, z), rotY: Math.random() * 6, state: ST.WANDER, gas: Math.random() * 0.45,
