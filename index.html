@@ -491,9 +491,11 @@ const unicorns = HERD.map(([kind, sc, name, [x, z]]) => {
   const a = actor(kind === 'billy' ? billyG : uniG, sc); scene.add(a.root);
   const u = {...a, name, kind, scale: sc, pos: new THREE.Vector3(x, 0, z), rotY: Math.random() * 6, state: ST.WANDER, gas: Math.random() * 0.45,
     stall: -1, path: [], timer: Math.random() * 3, trough: null, followLeft: 0, repath: 0, speed: kind === 'billy' ? 1.0 : 1.25,
-    r: kind === 'billy' ? 0.3 : 0.34 * sc / 1.45, stuck: 0, last: new THREE.Vector3(), anim: '', started: false,
+    r: kind === 'billy' ? 0.32 : 0.44 * sc / 1.45, stuck: 0, last: new THREE.Vector3(), anim: '', started: false,
     belly: kind === 'billy' ? new THREE.Vector3(0, 0.32, 0.12) : new THREE.Vector3(0, 0.24, 0.04), bellyR: (kind === 'billy' ? 0.26 : 0.27) * sc };
   u.glow = bellyGlow(a.root); u.glow.uR.value = u.bellyR;
+  a.root.traverse(o => { if (o.isBone && (kind === 'billy' ? o.name === 'neck' : o.name === 'Head')) u.head = o; });
+  u.eatW = 0; u.eating = false;
   a.play('Idle'); return u;
 });
 
@@ -559,6 +561,13 @@ function walkTo(u, p, spd, dt, run = false) {
   u.rotY = lerpAngle(u.rotY, Math.atan2(dx, dz), Math.min(1, dt * 6));
   setAnim(u, run ? 'Run' : 'Walk', run ? s / 2.4 : s / 1.1); return false;
 }
+const _eq = new THREE.Quaternion(), EAT_AXIS = new THREE.Vector3(1, 0, 0);
+
+function eatPose(u, t) {   // head down into the trough, bobbing while it munches
+  if (!u.head || u.eatW < 0.01) return;
+  const dip = (u.kind === 'billy' ? 0.55 : 0.5) + 0.14 * Math.sin(t * 7 + u.scale * 10);
+  u.head.quaternion.multiply(_eq.setFromAxisAngle(EAT_AXIS, dip * u.eatW));
+}
 function setAnim(u, n, sp = 1) { if (u.anim !== n) { u.play(n, sp); u.anim = n; } }
 function followPath(u, dt, spd = u.speed, run = false) {
   while (u.path.length > 1 && Math.hypot(u.pos.x - u.path[0].x, u.pos.z - u.path[0].z) < 0.4) u.path.shift();
@@ -587,6 +596,8 @@ function separate() {
   ron.root.position.set(P.pos.x, -0.01, P.pos.z);
 }
 function uniUpdate(u, dt) {
+  if (u.state !== ST.EAT) u.eating = false;
+  u.eatW += ((u.eating ? 1 : 0) - u.eatW) * Math.min(1, dt * 3);
   if (u.state !== ST.EXTRACT && u.state !== ST.STALLED) u.gas = Math.min(1, u.gas + dt * 0.0012);   // ~14 minutes from empty to bursting on their own
   const dP = u.pos.distanceTo(P.pos);
   const reach = u.state === ST.STALLED ? 2.6 : 8;
@@ -608,7 +619,8 @@ function uniUpdate(u, dt) {
         else wander(u); }
       followPath(u, dt); break;
     case ST.EAT:
-      if (followPath(u, dt)) { look(u, u.trough.obj.position);
+      u.eating = false;
+      if (followPath(u, dt)) { look(u, u.trough.obj.position); u.eating = u.trough.beans > 0;
         if (u.trough.eat(dt * 0.025)) u.gas = Math.min(1, u.gas + dt * 0.008);
         if (u.gas >= 1 || Math.random() < dt * 0.05) { u.state = ST.WANDER; wander(u); } }
       break;
@@ -743,7 +755,7 @@ function tick() {
     frames++; fpsT += dt; if (fpsT > 3) { const fps = frames / fpsT; frames = 0; fpsT = 0;
       if (fps < 24 && renderer.getPixelRatio() > 0.75) { renderer.setPixelRatio(Math.max(0.75, renderer.getPixelRatio() - 0.25)); renderer.setSize(innerWidth, innerHeight); } }
   } else { camera.position.set(-7.2 + Math.sin(time * 0.15) * 2, 2.2, 12); camera.lookAt(0, 2.6, -3); updateExtractor(dt, time); }
-  ron.mixer.update(dt); updateBag(clock.elapsedTime); for (const u of unicorns) { u.mixer.update(dt); if (!started) { u.root.position.copy(u.pos); u.root.rotation.y = u.rotY; } }
+  ron.mixer.update(dt); updateBag(clock.elapsedTime); for (const u of unicorns) { u.mixer.update(dt); eatPose(u, clock.elapsedTime); if (!started) { u.root.position.copy(u.pos); u.root.rotation.y = u.rotY; } }
   const pulse = 1.5 + Math.sin(time * 3) * 0.5; glowSigns.forEach(m => m.emissiveIntensity = pulse);
   renderer.render(scene, camera);
 }
