@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="UFD Ranch">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4a6c4">
+<title>UFD Ranch</title>
+<meta name="claude:search" content="UFD Ranch, a playable 3D browser game: play as Basement Ron on a pastel unicorn ranch. Lure unicorns with a bag of jellybeans, lead them into their stalls, and take the gassy ones to the Fart Extractor while Suzy calls in over the walkie-talkie. Works on phones with touch controls and on computers with WASD and mouse.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--pink:#f4a6c4;--pinkd:#d97aa3;--blue:#8cc8f0;--ink:#3a1f33;--cream:#fff7ee;--night:rgba(33,23,51,.86)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#f6c9a8;font:16px/1.35 Fredoka,system-ui,sans-serif;color:var(--ink);
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{display:block;touch-action:none}
+button{font-family:inherit}
+.hide{display:none!important}
+#stats{position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;max-width:70vw}
+.chip{background:var(--night);color:#fff;border-radius:14px;padding:5px 11px;font-size:14px;font-weight:500;white-space:nowrap}
+.chip b{color:#ffb3d6;font-weight:600}
+#radio{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(52px + env(safe-area-inset-top));width:min(440px,calc(100vw - 20px));
+  display:flex;gap:10px;align-items:center;background:var(--night);border:3px solid #ffa3cf;border-radius:16px;padding:8px 12px 8px 8px;
+  color:#fff;opacity:0;transform:translateY(-8px);transition:opacity .35s,transform .35s;pointer-events:none}
+#radio.on{opacity:1;transform:none}
+#radio img{width:34px;height:72px;object-fit:contain;flex:none}
+#radio small{display:block;color:#ffb3d6;font-size:13px;letter-spacing:.02em}
+#radio p{margin:2px 0 0;font-size:16px;line-height:1.3}
+#joy{position:fixed;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.55);
+  pointer-events:none;display:none;transform:translate(-50%,-50%)}
+#joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#btns{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;align-items:flex-end}
+.big{width:86px;height:86px;border-radius:50%;border:4px solid #fff;background:var(--pink);color:var(--ink);font-weight:700;font-size:15px;line-height:1.05;
+  box-shadow:0 5px 0 var(--pinkd);display:grid;place-items:center;text-align:center;padding:4px;touch-action:none}
+.big.alt{background:var(--blue);box-shadow:0 5px 0 #5f9fcb;width:70px;height:70px;font-size:14px}
+.big[aria-pressed=true]{transform:translateY(3px);box-shadow:0 2px 0 var(--pinkd);background:#ffc9df}
+#hint{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--night);color:#fff;border-radius:12px;
+  padding:6px 12px;font-size:13px;pointer-events:none;white-space:nowrap;max-width:calc(100vw - 230px);overflow:hidden;text-overflow:ellipsis}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#8cc8f0,#f6c9a8 60%,#f4a6c4);z-index:10;padding:16px}
+#card{background:var(--cream);border:4px solid var(--pink);border-radius:24px;padding:18px 22px;text-align:center;max-width:430px;width:100%;box-shadow:0 6px 0 var(--pinkd)}
+#card h1{margin:0;font-size:34px;line-height:1;font-weight:700;letter-spacing:.01em}
+#card h1 span{color:#e0679c}
+#card p{margin:8px 0 0;font-size:15px}
+#bar{height:12px;width:100%;background:#f3dfe8;border-radius:6px;overflow:hidden;margin-top:14px}
+#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--blue));transition:width .2s}
+#pct{font-size:13px;margin-top:6px;opacity:.8}
+#go{margin-top:14px;min-height:54px;width:100%;border-radius:27px;border:4px solid #fff;background:var(--pink);font-size:21px;font-weight:700;color:var(--ink);
+  box-shadow:0 5px 0 var(--pinkd);cursor:pointer}
+#go:disabled{opacity:.45}
+#go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.how{text-align:left;font-size:14px;margin-top:12px;background:#fdebf3;border-radius:14px;padding:8px 12px}
+.how b{font-weight:600}
+#rot{position:fixed;inset:auto 0 calc(120px + env(safe-area-inset-bottom)) 0;text-align:center;pointer-events:none}
+#rot span{background:var(--night);color:#fff;border-radius:12px;padding:5px 10px;font-size:13px}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);background:var(--cream);border:4px solid var(--pink);border-radius:20px;
+  padding:10px 20px;font-size:22px;font-weight:700;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#fs{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:44px;height:44px;border-radius:12px;border:0;
+  background:var(--night);color:#fff;font-size:22px;line-height:1}
+@media (pointer:fine){#btns{display:none}}
+@media (max-height:500px){#radio{width:min(340px,calc(100vw - 20px));padding:5px 10px 5px 6px;border-width:2px;top:calc(44px + env(safe-area-inset-top))}#radio p{font-size:13px}#radio small{font-size:11px}#radio img{height:40px;width:22px}.chip{font-size:12px;padding:3px 9px}.big{width:74px;height:74px}.big.alt{width:60px;height:60px}}
+</style>
+</head>
+<body>
+<div id="start"><div id="card">
+  <h1>UFD <span>Ranch</span></h1>
+  <p>Wrangle the herd. Stall the sleepy ones. Get the gassy ones to the Fart Extractor before they blow.</p>
+  <div id="bar"><i></i></div><div id="pct">Loading the ranch…</div>
+  <button id="go" disabled>Loading…</button>
+  <div class="how" id="howTouch"><b>Phone:</b> left thumb walks (push all the way to run) · drag the right side to look around · hold <b>Jellybeans</b> to call the herd · <b>Refill</b> shows up by an empty trough</div>
+  <div class="how" id="howKeys"><b>Computer:</b> WASD walk · Shift run · mouse looks (click to grab it, Esc lets go) · hold E to shake the jellybean bag · R refills a trough</div>
+</div></div>
+<div id="stats" class="hide"><span class="chip">Stalled <b id="sStall">0/5</b></span><span class="chip">Gassy <b id="sGas">0</b></span><span class="chip">UFD tank <b id="sTank">38%</b></span></div>
+<div id="radio" role="status" aria-live="polite"><img id="walkie" alt=""><div><small>SUZY · over the walkie</small><p id="radioText"></p></div></div>
+<div id="joy"><i></i></div>
+<button id="fs" class="hide" aria-label="Full screen">⛶</button>
+<div id="btns" class="hide">
+  <button class="big alt hide" id="bRefill">Refill trough</button>
+  <button class="big" id="bShake" aria-pressed="false">Jelly&shy;beans</button>
+</div>
+<div id="hint" class="hide"></div>
+<div id="rot" class="hide"><span>Turn your phone sideways for a wider view</span></div>
+<div id="toast"></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+// ---------------------------------------------------------------- assets
+const BLOB = {};
+const url = n => BLOB[n] || n;
+const SIZES = {'ranch.glb':7665396,'ron.glb':974196,'unicorn_blue.glb':1553872,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052};
+const $ = id => document.getElementById(id);
+const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+$(TOUCH ? 'howKeys' : 'howTouch').classList.add('hide');
+$('walkie').src = url('walkie.png');
+
+// ---------------------------------------------------------------- renderer
+const LOW = TOUCH;   // phones: lighter settings
+const renderer = new THREE.WebGLRenderer({antialias: !LOW || devicePixelRatio < 2, powerPreference: 'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xf3c3a6, 45, 140);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 300);
+const fitFov = () => { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 78 : 62; camera.updateProjectionMatrix(); };
+fitFov();
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+new THREE.TextureLoader().load(url('sky.jpg'), t => {
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t; scene.environment = pmrem.fromEquirectangular(t).texture;
+  scene.backgroundRotation = new THREE.Euler(0, THREE.MathUtils.degToRad(66), 0);
+  scene.environmentRotation = scene.backgroundRotation;
+  scene.environmentIntensity = 0.7;
+});
+const sun = new THREE.DirectionalLight(0xffd6ad, 3.0);
+const SUN_DIR = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(THREE.MathUtils.degToRad(-34), THREE.MathUtils.degToRad(-38), 0, 'YXZ'));
+sun.castShadow = true; sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+Object.assign(sun.shadow.camera, {left:-16, right:16, top:16, bottom:-16, near:1, far:80});
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xffe6d0, 0x6d8a4a, 0.55));
+const lamp = (x, y, z, i = 6, c = 0xffd9a8, r = 9) => { const l = new THREE.PointLight(c, i, r, 1.6); l.position.set(x, y, z); scene.add(l); return l; };
+[-3, -9, -15].forEach(z => lamp(0, 3.3, z, 9, 0xffd9a8, 11));
+lamp(0, 3.2, -20.6, 8); const boothLight = lamp(-0.9, 1.6, -21.6, 2, 0xe9a6ff, 5);
+
+const gtex = new THREE.TextureLoader().load(url('grass.jpg')); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping; gtex.repeat.set(70, 70);
+gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = 4;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshStandardMaterial({map: gtex, roughness: 0.95}));
+ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, -10); ground.receiveShadow = true; scene.add(ground);
+
+// ---------------------------------------------------------------- collision + pathfinding grids
+const GRID = /*GRID*/{"x0":-23.0,"z0":-41.0,"cell":0.1,"w":500,"h":580,"navcell":0.2,"nw":250,"nh":290,"troughs":[[11.5,-5.0,0.0],[11.5,-11.5,0.0],[-12.0,-9.0,90.0]],"fence":[-21,-39,25,15]};
+const readPng = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => {
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, im.width, im.height).data; const a = new Uint8Array(im.width * im.height);
+  for (let i = 0; i < a.length; i++) a[i] = d[i * 4] > 127 ? 1 : 0; res(a); }; im.onerror = rej; im.src = src; });
+let SOLID, NAV;
+const solidAt = (x, z) => { const ix = Math.floor((x - GRID.x0) / GRID.cell), iz = Math.floor((z - GRID.z0) / GRID.cell);
+  if (ix < 0 || iz < 0 || ix >= GRID.w || iz >= GRID.h) return true; return SOLID[iz * GRID.w + ix] === 1; };
+const hitCircle = (x, z, r) => { const s = GRID.cell;
+  for (let dz = -r; dz <= r + 1e-6; dz += s) for (let dx = -r; dx <= r + 1e-6; dx += s) if (dx * dx + dz * dz <= r * r && solidAt(x + dx, z + dz)) return true;
+  return false; };
+// slide a circle through the world: small steps, try the full move, then each axis
+function moveCircle(p, dx, dz, r) {
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.06)); dx /= n; dz /= n;
+  for (let i = 0; i < n; i++) {
+    if (!hitCircle(p.x + dx, p.z + dz, r)) { p.x += dx; p.z += dz; }
+    else if (!hitCircle(p.x + dx, p.z, r)) p.x += dx;
+    else if (!hitCircle(p.x, p.z + dz, r)) p.z += dz;
+    else break;
+  }
+}
+const navOk = (i, j) => i >= 0 && j >= 0 && i < GRID.nw && j < GRID.nh && NAV[j * GRID.nw + i] === 1;
+const toCell = (x, z) => [Math.floor((x - GRID.x0) / GRID.navcell), Math.floor((z - GRID.z0) / GRID.navcell)];
+const cellPos = (i, j) => new THREE.Vector3(GRID.x0 + (i + 0.5) * GRID.navcell, 0, GRID.z0 + (j + 0.5) * GRID.navcell);
+function nearestOpen(i, j) { if (navOk(i, j)) return [i, j];
+  for (let r = 1; r < 12; r++) for (let a = -r; a <= r; a++) for (const [u, v] of [[i + a, j - r], [i + a, j + r], [i - r, j + a], [i + r, j + a]]) if (navOk(u, v)) return [u, v];
+  return null; }
+function lineOpen(a, b) { let [x0, y0] = a; const [x1, y1] = b; const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx - dy;
+  while (true) { if (!navOk(x0, y0)) return false; if (x0 === x1 && y0 === y1) return true; const e2 = 2 * e;
+    if (e2 > -dy) { e -= dy; x0 += sx; } if (e2 < dx) { e += dx; y0 += sy; } } }
+// A* on the 0.25 m grid, then pull the string so paths are smooth
+const gScore = new Float32Array(250 * 290), came = new Int32Array(250 * 290), stamp = new Int32Array(250 * 290); let stampN = 0;
+function findPath(from, to) {
+  const s = nearestOpen(...toCell(from.x, from.z)), g = nearestOpen(...toCell(to.x, to.z));
+  if (!s || !g) return [to.clone()];
+  if (lineOpen(s, g)) return [to.clone()];
+  stampN++; const W = GRID.nw, si = s[1] * W + s[0], gi = g[1] * W + g[0];
+  const heap = [[0, si]]; stamp[si] = stampN; gScore[si] = 0; came[si] = -1;
+  const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k;
+    if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  let found = false, iter = 0;
+  while (heap.length && iter++ < 40000) {
+    const [, cur] = pop(); if (cur === gi) { found = true; break; }
+    const cx = cur % W, cy = (cur / W) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue;
+      const nx = cx + dx, ny = cy + dy; if (!navOk(nx, ny)) continue; if (dx && dy && (!navOk(cx + dx, cy) || !navOk(cx, cy + dy))) continue;
+      const ni = ny * W + nx, ng = gScore[cur] + (dx && dy ? 1.414 : 1);
+      if (stamp[ni] !== stampN || ng < gScore[ni]) { stamp[ni] = stampN; gScore[ni] = ng; came[ni] = cur;
+        push(ng + Math.hypot(nx - g[0], ny - g[1]), ni); } }
+  }
+  if (!found) return [to.clone()];
+  const cells = []; for (let c = gi; c !== -1; c = came[c]) cells.push([c % W, (c / W) | 0]); cells.reverse();
+  const out = []; let anchor = cells[0];
+  for (let k = 2; k < cells.length; k++) if (!lineOpen(anchor, cells[k])) { anchor = cells[k - 1]; out.push(cellPos(...anchor)); }
+  out.push(to.clone()); return out;
+}
+
+// ---------------------------------------------------------------- loading
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const got = {}; const total = Object.values(SIZES).reduce((a, b) => a + b, 0);
+const prog = (f, e) => { got[f] = e.loaded; const s = Object.values(got).reduce((a, b) => a + b, 0);
+  $('bar').firstElementChild.style.width = Math.min(100, s / total * 100) + '%';
+  $('pct').textContent = (s / 1048576).toFixed(1) + ' of ' + (total / 1048576).toFixed(1) + ' MB'; };
+const load = f => new Promise((res, rej) => loader.load(url(f), res, e => prog(f, e), rej));
+const texLoad = f => new Promise(res => new THREE.TextureLoader().load(url(f), t => { t.colorSpace = THREE.SRGBColorSpace; res(t); }));
+
+const [ranchG, ronG, uniG, billyG, troughG, fenceG, collide, nav, screenReady, screenRun] = await Promise.all([
+  load('ranch.glb'), load('ron.glb'), load('unicorn_blue.glb'), load('billy.glb'), load('trough_long.glb'), load('fence_game.glb'),
+  readPng(url('collide.png')), readPng(url('nav.png')), texLoad('decal_screen.png'), texLoad('screen_extracting.png')
+]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
+SOLID = collide; NAV = nav;
+
+// ---------------------------------------------------------------- the barn
+const ranch = ranchG.scene;
+ranch.traverse(o => {
+  if (!o.isMesh) return;
+  o.castShadow = !/decal|SIGN|lantern|LAMP/i.test(o.name); o.receiveShadow = true;
+  const ms = Array.isArray(o.material) ? o.material : [o.material];
+  ms.forEach(m => { if (m.name === 'WindowGlass') { m.emissive = new THREE.Color(0xffb36b); m.emissiveIntensity = 1.6; } });
+});
+scene.add(ranch);
+const glowSigns = [];
+['SIGN_ranch_marquee', 'EXTRACTOR_sign', 'XROOM_door_sign'].forEach(n => { const o = ranch.getObjectByName(n); if (!o) return;
+  o.traverse(m => { if (m.isMesh && m.material.emissiveMap) { m.material = m.material.clone(); glowSigns.push(m.material); } }); });
+const signLight = lamp(0, 4.3, 0.9, 3, 0xffd7a0, 4);
+
+// fence around the whole ranch, as instanced meshes so it's cheap
+{
+  const [fx0, fz0, fx1, fz1] = GRID.fence;
+  const runs = [[[fx0, fz0], [fx1, fz0]], [[fx1, fz0], [fx1, fz1]], [[fx1, fz1], [3, fz1]], [[-3, fz1], [fx0, fz1]], [[fx0, fz1], [fx0, fz0]]];
+  const mats = [];
+  for (const [a, b] of runs) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 1.9), ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; const m = new THREE.Matrix4().compose(new THREE.Vector3(a[0] + (b[0] - a[0]) * t, 0, a[1] + (b[1] - a[1]) * t),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), new THREE.Vector3(L / n / 1.9, 1, L / n / 1.9)); mats.push(m); } }
+  fenceG.scene.updateMatrixWorld(true);
+  fenceG.scene.traverse(o => { if (!o.isMesh) return;
+    const im = new THREE.InstancedMesh(o.geometry, o.material, mats.length); im.castShadow = true; im.receiveShadow = true;
+    mats.forEach((m, i) => im.setMatrixAt(i, m.clone().multiply(o.matrixWorld))); scene.add(im); });
+}
+
+// ---------------------------------------------------------------- troughs
+const troughs = GRID.troughs.map(([x, z, r], i) => {
+  const t = SkeletonUtils.clone(troughG.scene); t.position.set(x, 0, z); t.rotation.y = THREE.MathUtils.degToRad(r);
+  t.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(t);
+  const beansT = t.getObjectByName('TROUGH_beans'); const jugs = [];
+  t.traverse(o => { if (/^JUG.*_beans$/.test(o.name)) jugs.push(o); });
+  const tr = {obj: t, beans: 1, beansT, baseY: beansT ? beansT.position.y : 0, jugs, name: ['the east trough', 'the back east trough', 'the west trough'][i],
+    show() { const jl = THREE.MathUtils.clamp((this.beans - 0.35) / 0.65, 0, 1);
+      this.jugs.forEach(j => { j.scale.y = Math.max(0.001, jl); j.visible = jl > 0.01; });
+      if (this.beansT) { const tt = THREE.MathUtils.clamp(this.beans / 0.35, 0, 1); this.beansT.position.y = this.baseY - (1 - tt) * 0.17; this.beansT.visible = this.beans > 0; } },
+    eat(a) { if (this.beans <= 0) return false; this.beans = Math.max(0, this.beans - a); this.show(); return true; },
+    refill() { this.beans = 1; this.show(); } };
+  tr.show(); return tr;
+});
+
+// ---------------------------------------------------------------- the Fart Extractor
+const mach = ranch.getObjectByName('EXTRACTOR_machine');
+mach.updateMatrixWorld(true);
+const X = {
+  level: 0.38, swirl: 0, active: false, progress: 0, t: 0, dur: 8, onDone: null,
+  booth: mach.localToWorld(new THREE.Vector3(-1.2, 0.08, 0.55)),
+  hood: mach.localToWorld(new THREE.Vector3(-1.2, 1.55, -0.25)),
+};
+X.booth.y = 0;
+X.exit = mach.localToWorld(new THREE.Vector3(-1.2, 0, 2.2)); X.exit.y = 0;
+const tankMat = new THREE.ShaderMaterial({
+  transparent: false, uniforms: {level: {value: X.level}, swirl: {value: 0}, time: {value: 0}, halfH: {value: 0.64}},
+  vertexShader: `varying vec3 lp; void main(){ lp = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `uniform float level, swirl, time, halfH; varying vec3 lp;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+    vec3 rainbow(float h){ return 0.5 + 0.5*cos(6.2832*(h + vec3(0.0,0.33,0.67))); }
+    void main(){
+      float u = atan(lp.z, lp.x)/6.2832 + 0.5; float h = clamp((lp.y + halfH)/(2.0*halfH), 0.0, 1.0); float t = time;
+      vec3 glass = vec3(0.16,0.14,0.24)*(0.8 + 0.4*h);
+      float surf = level + swirl*0.025*sin(u*25.0 - t*6.0);
+      float inD = 1.0 - smoothstep(surf - 0.012, surf + 0.012, h);
+      vec3 dust = rainbow(h*0.9 + u*0.35 + t*(0.01 + swirl*0.6))*(0.75 + 0.25*sin(u*40.0 + h*30.0));
+      vec2 g = floor(vec2(u*120.0, h*70.0)); float tw = step(0.985, hash(g))*(0.5 + 0.5*sin(t*3.0 + hash(g + 3.1)*30.0));
+      float sp = fract(u*3.0 + h*1.6 - t*(0.4 + 1.6*swirl));
+      float rib = smoothstep(0.0, 0.08, sp)*(1.0 - smoothstep(0.25, 0.42, sp));
+      vec3 sc = rainbow(u*2.0 + h + t*0.5)*rib*swirl;
+      vec3 col = mix(glass, dust*1.15, inD) + sc*1.6*(1.0 - inD*0.4) + vec3(tw)*inD;
+      float hl = (1.0 - smoothstep(0.0, 0.012, abs(u - 0.18)))*0.35 + (1.0 - smoothstep(0.0, 0.005, abs(u - 0.21)))*0.25;
+      gl_FragColor = vec4(col + vec3(hl), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+{ const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.475, 0.475, 1.28, 40, 1, true), tankMat);
+  cyl.position.set(1.477, 1.64, -0.173); mach.add(cyl); }
+// screen: READY, or EXTRACTING with a live progress bar
+const scrCanvas = document.createElement('canvas'); scrCanvas.width = 680; scrCanvas.height = 430;
+const scrCtx = scrCanvas.getContext('2d'); const scrTex = new THREE.CanvasTexture(scrCanvas); scrTex.colorSpace = THREE.SRGBColorSpace; scrTex.flipY = false;
+const screenMesh = ranch.getObjectByName('EXTRACTOR_decal_screen');
+let screenMat = null;
+if (screenMesh) screenMesh.traverse(o => { if (o.isMesh) { screenMat = o.material = o.material.clone(); } });
+function drawScreen() {
+  if (!screenMat) return;
+  scrCtx.clearRect(0, 0, 680, 430);
+  if (!X.active) { scrCtx.drawImage(screenReady.image, 0, 0, 680, 430); }
+  else { scrCtx.drawImage(screenRun.image, 0, 0, 680, 430);
+    const x0 = 0.118 * 680, x1 = 0.882 * 680, y0 = 0.64 * 430, y1 = 0.755 * 430;
+    const gr = scrCtx.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, '#ff8fcf'); gr.addColorStop(0.5, '#b88cff'); gr.addColorStop(1, '#7fd8ff');
+    scrCtx.fillStyle = gr; scrCtx.fillRect(x0 + 4, y0 + 4, (x1 - x0 - 8) * X.progress, y1 - y0 - 8); }
+  scrTex.needsUpdate = true; screenMat.map = scrTex; screenMat.emissiveMap = scrTex; screenMat.emissive = new THREE.Color(0xffffff); screenMat.emissiveIntensity = 0.9; screenMat.needsUpdate = true;
+}
+drawScreen();
+// sparkle stream from the unicorn up into the hood
+const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const NP = 220, pPos = new Float32Array(NP * 3), pCol = new Float32Array(NP * 3), pLife = new Float32Array(NP).fill(-1), pSeed = new Float32Array(NP).map(() => Math.random());
+const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({size: 0.09, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+parts.frustumCulled = false; scene.add(parts);
+const machParts = []; mach.traverse(o => { if (o.isMesh) machParts.push([o, o.position.clone()]); });
+function startExtraction(onDone) {
+  if (X.active) return false; X.active = true; X.t = 0; X.progress = 0; X.onDone = onDone; X.startLevel = X.level; drawScreen(); return true; }
+function updateExtractor(dt, time) {
+  if (X.active) { X.t += dt; X.progress = Math.min(1, X.t / X.dur); X.swirl = Math.min(1, X.swirl + dt * 1.2);
+    X.level = Math.min(0.9, X.startLevel + 0.18 * THREE.MathUtils.smoothstep(X.t, 0.8, X.dur));
+    if (Math.floor(X.t * 8) !== Math.floor((X.t - dt) * 8)) drawScreen();
+    if (X.t >= X.dur) { X.active = false; drawScreen(); const f = X.onDone; X.onDone = null; if (f) f(); } }
+  else X.swirl = Math.max(0, X.swirl - dt / 3);
+  tankMat.uniforms.level.value = X.level; tankMat.uniforms.swirl.value = X.swirl; tankMat.uniforms.time.value = time;
+  boothLight.intensity = 2 + X.swirl * 10;
+  for (const [o, p] of machParts) o.position.set(p.x + Math.sin(time * 61) * 0.004 * X.swirl, p.y + Math.sin(time * 53) * 0.004 * X.swirl, p.z);
+  // particles
+  for (let i = 0; i < NP; i++) {
+    if (pLife[i] < 0) { if (X.active && Math.random() < dt * 30) { pLife[i] = 0; pSeed[i] = Math.random(); } else { pPos[i * 3 + 1] = -50; continue; } }
+    pLife[i] += dt / 1.3; if (pLife[i] > 1) { pLife[i] = -1; continue; }
+    const u = pLife[i], s = pSeed[i], a = s * 40 + u * 9;
+    const r = 0.35 * (1 - u) + 0.05;
+    pPos[i * 3] = THREE.MathUtils.lerp(X.booth.x, X.hood.x, u * u) + Math.cos(a) * r;
+    pPos[i * 3 + 1] = THREE.MathUtils.lerp(0.55, X.hood.y, u) + Math.sin(a * 0.7) * 0.05;
+    pPos[i * 3 + 2] = THREE.MathUtils.lerp(X.booth.z, X.hood.z, u * u) + Math.sin(a) * r;
+    const c = new THREE.Color().setHSL((s + time * 0.2) % 1, 0.9, 0.7); pCol[i * 3] = c.r; pCol[i * 3 + 1] = c.g; pCol[i * 3 + 2] = c.b;
+  }
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- characters
+function actor(gltf, scale) {
+  const root = SkeletonUtils.clone(gltf.scene); root.scale.setScalar(scale);
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  const mixer = new THREE.AnimationMixer(root); const acts = {};
+  for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
+  let cur = null;
+  const play = (n, speed = 1) => { const a = acts[n]; if (!a) return; a.timeScale = speed; if (cur === a) return;
+    a.reset().play(); if (cur) cur.crossFadeTo(a, 0.22, false); cur = a; };
+  return {root, mixer, play};
+}
+
+// Ron
+const ron = actor(ronG, 1.17); scene.add(ron.root);
+const P = {pos: new THREE.Vector3(0, 0, 7), face: Math.PI, yaw: 0, pitch: -0.2, shaking: false, walk: 1.35, run: 3.4, r: 0.32};
+ron.root.position.copy(P.pos); ron.root.rotation.y = P.face; ron.play('Idle');
+
+// belly glow: tint the tummy of each unicorn's own material, centred on a moving point
+function bellyGlow(root) {
+  const U = {uGas: {value: 0}, uBelly: {value: new THREE.Vector3(0, -99, 0)}, uR: {value: 0.45}, uTime: {value: 0}};
+  root.traverse(o => { if (!o.isMesh) return; o.material = o.material.clone();
+    o.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform float uGas, uR, uTime; uniform vec3 uBelly;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          vec3 bd = (vWPos - uBelly) / vec3(uR, uR*0.8, uR*1.25);
+          float bm = 1.0 - smoothstep(0.35, 1.0, length(bd));
+          float bg = smoothstep(0.45, 1.0, uGas);
+          float bp = 0.65 + 0.35*sin(uTime*(2.5 + 5.0*bg));
+          vec3 bc = mix(vec3(1.0,0.28,0.75), vec3(0.72,0.36,1.0), 0.5 + 0.5*sin(uTime*1.3 + vWPos.y*6.0));
+          float ba = clamp(bm*bg*(0.6 + 0.35*bp), 0.0, 0.92);
+          diffuseColor.rgb = mix(diffuseColor.rgb, bc, ba*0.75);
+          totalEmissiveRadiance += bc*ba*(0.5 + 0.6*bp);`); };
+    o.material.customProgramCacheKey = () => 'belly'; });
+  return U;
+}
+
+const ST = {WANDER: 0, EAT: 1, FOLLOW: 2, STALLED: 3, EXTRACT: 4, LEAVE: 5};
+const HERD = [['blue', 1.45, 'Bluebell', [9, -2]], ['blue', 1.35, 'Sprinkles', [14, -14]], ['blue', 1.5, 'Biscuit', [-12, -4]],
+              ['blue', 1.4, 'Gumdrop', [-10, -20]], ['billy', 1.0, 'Billy', [3.5, 6]]];
+const unicorns = HERD.map(([kind, sc, name, [x, z]]) => {
+  const a = actor(kind === 'billy' ? billyG : uniG, sc); scene.add(a.root);
+  const u = {...a, name, kind, scale: sc, pos: new THREE.Vector3(x, 0, z), rotY: Math.random() * 6, state: ST.WANDER, gas: Math.random() * 0.45,
+    stall: -1, path: [], timer: Math.random() * 3, trough: null, followLeft: 0, repath: 0, speed: kind === 'billy' ? 1.0 : 1.25,
+    r: kind === 'billy' ? 0.3 : 0.34 * sc / 1.45, stuck: 0, last: new THREE.Vector3(), anim: '', started: false,
+    belly: kind === 'billy' ? new THREE.Vector3(0, 0.36, 0.1) : new THREE.Vector3(0, 0.30, 0.06), bellyR: (kind === 'billy' ? 0.2 : 0.22) * sc * 1.45 };
+  u.glow = bellyGlow(a.root); u.glow.uR.value = u.bellyR;
+  a.play('Idle'); return u;
+});
+
+// ---------------------------------------------------------------- ranch helpers
+const stallRect = i => { const m = (i - 1) >> 1, right = i % 2 === 0, y0 = 4 + m * 3; return {x0: right ? 2.15 : -5.0, x1: right ? 5.0 : -2.15, z0: -(y0 + 3), z1: -y0}; };
+const stallAt = p => { for (let i = 1; i <= 10; i++) { const r = stallRect(i); if (p.x > r.x0 + 0.3 && p.x < r.x1 - 0.3 && p.z > r.z0 + 0.3 && p.z < r.z1 - 0.3) return i; } return -1; };
+const stallCenter = i => { const r = stallRect(i); return new THREE.Vector3((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2); };
+const stallOwner = new Map(); let boothUser = null;
+function randomPasture() {
+  for (let k = 0; k < 40; k++) { const p = new THREE.Vector3(THREE.MathUtils.randFloat(-19.5, 23.5), 0, THREE.MathUtils.randFloat(-37, 13.5));
+    if (p.x > -6.2 && p.x < 6.2 && p.z > -25 && p.z < 1.2) continue; const c = toCell(p.x, p.z); if (navOk(...c)) return p; }
+  return new THREE.Vector3(10, 0, 5); }
+
+// ---------------------------------------------------------------- Suzy on the walkie
+const radioQ = []; let radioT = 0; const cool = new Map(); let gameT = 0, saidTip = false, saidFull = false;
+const squelch = new Audio(url('radio_squelch.wav')); squelch.volume = 0.55;
+let lastSaid = -999;
+const say = (m, important = false) => { if (radioQ.includes(m) || radioQ.length >= 2) return; if (!important && gameT - lastSaid < 40) return; radioQ.push(m); lastSaid = gameT; };
+const cooled = (k, s) => { if ((cool.get(k) ?? -999) > gameT) return false; cool.set(k, gameT + s); return true; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function radioUpdate(dt) {
+  if (radioT > 0) { radioT -= dt; if (radioT <= 0) $('radio').classList.remove('on'); }
+  else if (radioQ.length) { const m = radioQ.shift(); $('radioText').textContent = '"' + m + '"'; $('radio').classList.add('on');
+    radioT = 6 + m.length * 0.03; try { squelch.currentTime = 0; squelch.play(); } catch (e) {} }
+}
+function radioChecks() {
+  for (const u of unicorns) if (u.gas >= 0.97 && u.state !== ST.EXTRACT && u.state !== ST.FOLLOW && cooled('gas', 120) && cooled('gas' + u.name, 300)) {
+    say(u.kind === 'billy' ? pick(["Ron, Billy's about to blow again. Get him to the extractor before he clears the pasture.", "Ron! Billy's belly is glowin'. Extractor, hon, quick."])
+      : pick([`Ron! We've got one about to blow! ${u.name}'s belly is glowin' like a nightlight. Get her to the extractor.`, `Ron, ${u.name} is all puffed up, she's gonna pop. Extractor, now!`])); }
+  troughs.forEach((t, i) => { if (t.beans <= 0.02 && cooled('tr' + i, 180)) say(`Ron, ${t.name} is bone dry. Go fill it up before they start chewin' the fence.`); });
+  if (!saidTip && gameT > 60 && stallOwner.size === 0) { saidTip = true; say(TOUCH ? "Hon, hold that jellybean button and shake the bag. They'll come runnin'." : "Hon, shake that bag of jellybeans and they'll come runnin'. Hold E."); }
+}
+function claimStall(i, u) {
+  if (stallOwner.has(i) && stallOwner.get(i) !== u) return false;
+  const fresh = !stallOwner.has(i); stallOwner.set(i, u);
+  if (fresh) { const n = stallOwner.size;
+    if (n === unicorns.length) { say(`That's all ${n} tucked in, Ron. Come on up, supper's on.`, true); toast('All tucked in!'); }
+    else if (Math.random() < 0.35) say(pick([`${u.name}'s tucked in. That's ${n} in the stalls.`, `Got ${u.name} in stall ${i}. Nice work, hon.`])); }
+  return true; }
+function onExtracted() { const l = Math.round(X.level * 100);
+  if (l >= 88 && !saidFull) { saidFull = true; say(`Tank's near full, Ron, ${l} percent. Don't you dare overfill it again.`, true); }
+  else say(pick([`Ooh, that was a big one. Tank's at ${l} percent.`, `Whew! Could smell that one from the house. Tank's at ${l} percent.`, `Good haul. ${l} percent in the tank.`])); }
+let toastT = 0; const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); toastT = 2.2; };
+
+// ---------------------------------------------------------------- unicorn brains
+const v2 = new THREE.Vector3();
+function uniMove(u, vx, vz, dt) {
+  // personal space + Ron pushes them aside
+  let sx = 0, sz = 0;
+  for (const o of unicorns) { if (o === u) continue; const dx = u.pos.x - o.pos.x, dz = u.pos.z - o.pos.z, d = Math.hypot(dx, dz), m = u.r + o.r + 0.15;
+    if (d < m && d > 1e-4) { sx += dx / d * (m - d) * 3; sz += dz / d * (m - d) * 3; } }
+  { const dx = u.pos.x - P.pos.x, dz = u.pos.z - P.pos.z, d = Math.hypot(dx, dz), m = u.r + P.r + 0.05;
+    if (d < m && d > 1e-4) { sx += dx / d * (m - d) * 8; sz += dz / d * (m - d) * 8; } }
+  // walking into the booth, or already inside something solid (the booth, after an extraction): move freely until clear
+  if (u.state === ST.EXTRACT || hitCircle(u.pos.x, u.pos.z, u.r * 0.8)) { u.pos.x += (vx + sx) * dt; u.pos.z += (vz + sz) * dt; return; }
+  moveCircle(u.pos, (vx + sx) * dt, (vz + sz) * dt, u.r);
+}
+function walkTo(u, p, spd, dt, run = false) {
+  const dx = p.x - u.pos.x, dz = p.z - u.pos.z, d = Math.hypot(dx, dz);
+  if (d < 0.3) { setAnim(u, 'Idle'); uniMove(u, 0, 0, dt); return true; }
+  const s = Math.min(spd, d / Math.max(dt, 1e-3));
+  uniMove(u, dx / d * s, dz / d * s, dt);
+  u.rotY = lerpAngle(u.rotY, Math.atan2(dx, dz), Math.min(1, dt * 6));
+  setAnim(u, run ? 'Run' : 'Walk', run ? s / 2.4 : s / 1.1); return false;
+}
+function setAnim(u, n, sp = 1) { if (u.anim !== n) { u.play(n, sp); u.anim = n; } }
+function followPath(u, dt, spd = u.speed, run = false) {
+  while (u.path.length > 1 && Math.hypot(u.pos.x - u.path[0].x, u.pos.z - u.path[0].z) < 0.4) u.path.shift();
+  if (!u.path.length) { setAnim(u, 'Idle'); uniMove(u, 0, 0, dt); return true; }
+  if (walkTo(u, u.path[0], spd, dt, run)) { u.path.shift(); return !u.path.length; }
+  return false; }
+const goal = (u, p) => { u.path = findPath(u.pos, p); };
+const wander = u => { goal(u, randomPasture()); u.timer = THREE.MathUtils.randFloat(6, 14); };
+const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
+const look = (u, p) => { u.rotY = lerpAngle(u.rotY, Math.atan2(p.x - u.pos.x, p.z - u.pos.z), 0.1); };
+
+// hard rule after everyone moves: no two bodies overlap. Whoever is busy (in the booth, settled in a stall) holds still; Ron gets nudged less.
+function separate() {
+  const pinned = u => u.state === ST.EXTRACT || (u.state === ST.STALLED && u.anim === 'Idle');
+  for (let k = 0; k < 2; k++) for (let i = 0; i < unicorns.length; i++) for (let j = i + 1; j < unicorns.length; j++) {
+    const a = unicorns[i], b = unicorns[j]; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z; let d = Math.hypot(dx, dz); const m = a.r + b.r + 0.05;
+    if (d >= m) continue; const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0, o = m - d;
+    const wa = pinned(a) ? 0 : pinned(b) ? 1 : 0.5, wb = 1 - wa;
+    if (wa) moveCircle(a.pos, -nx * o * wa, -nz * o * wa, a.r * 0.8);
+    if (wb) moveCircle(b.pos, nx * o * wb, nz * o * wb, b.r * 0.8);
+    a.root.position.copy(a.pos); b.root.position.copy(b.pos); }
+  for (const u of unicorns) { const dx = u.pos.x - P.pos.x, dz = u.pos.z - P.pos.z, d = Math.hypot(dx, dz), m = u.r + P.r;
+    if (d >= m || d < 1e-4) continue; const o = m - d;
+    if (pinned(u)) moveCircle(P.pos, -dx / d * o, -dz / d * o, P.r);
+    else { moveCircle(u.pos, dx / d * o * 0.8, dz / d * o * 0.8, u.r * 0.8); moveCircle(P.pos, -dx / d * o * 0.2, -dz / d * o * 0.2, P.r); u.root.position.copy(u.pos); } }
+  ron.root.position.set(P.pos.x, -0.01, P.pos.z);
+}
+function uniUpdate(u, dt) {
+  if (u.state !== ST.EXTRACT && u.state !== ST.STALLED) u.gas = Math.min(1, u.gas + dt * 0.0012);   // ~14 minutes from empty to bursting on their own
+  const dP = u.pos.distanceTo(P.pos);
+  const reach = u.state === ST.STALLED ? 2.6 : 8;
+  if (P.shaking && [ST.WANDER, ST.EAT, ST.STALLED, ST.LEAVE].includes(u.state) && dP < reach) {
+    if (u.state === ST.STALLED) { stallOwner.delete(u.stall); u.stall = -1; }
+    u.state = ST.FOLLOW; u.trough = null; u.path = []; u.repath = 0; }
+  // stuck? try another way
+  if ([ST.WANDER, ST.EAT, ST.LEAVE].includes(u.state) && u.anim !== 'Idle') {
+    if (u.pos.distanceTo(u.last) < dt * 0.15) u.stuck += dt; else u.stuck = 0;
+    if (u.stuck > 2) { u.stuck = 0; u.state = ST.WANDER; wander(u); } }
+  u.last.copy(u.pos);
+  switch (u.state) {
+    case ST.WANDER:
+      u.timer -= dt;
+      if (u.timer <= 0) {
+        if (u.gas < 0.9 && Math.random() < 0.45) { u.trough = pick(troughs); const t = u.trough.obj;
+          const side = Math.random() < 0.5 ? 0.95 : -0.95; const p = t.localToWorld(new THREE.Vector3(THREE.MathUtils.randFloat(-1.2, 1.2), 0, side)); p.y = 0;
+          goal(u, p); u.state = ST.EAT; }
+        else wander(u); }
+      followPath(u, dt); break;
+    case ST.EAT:
+      if (followPath(u, dt)) { look(u, u.trough.obj.position);
+        if (u.trough.eat(dt * 0.025)) u.gas = Math.min(1, u.gas + dt * 0.008);
+        if (u.gas >= 1 || Math.random() < dt * 0.05) { u.state = ST.WANDER; wander(u); } }
+      break;
+    case ST.FOLLOW: {
+      if (P.shaking) u.followLeft = 5; u.followLeft -= dt;
+      if (u.followLeft <= 0) { u.state = ST.WANDER; wander(u); break; }
+      u.repath -= dt; if (u.repath <= 0) { u.repath = 0.45; u.path = findPath(u.pos, P.pos); }
+      if (dP > 1.9) followPath(u, dt, u.speed * (dP > 5 ? 2.4 : 1.15), dP > 5);
+      else { setAnim(u, 'Idle'); uniMove(u, 0, 0, dt); look(u, P.pos); }
+      const s = stallAt(u.pos);
+      if (s >= 0 && !P.shaking && claimStall(s, u)) { u.stall = s; u.state = ST.STALLED; u.target = stallCenter(s); }
+      else if (u.gas > 0.5 && !X.active && !boothUser && u.pos.distanceTo(X.booth) < 4 && P.pos.distanceTo(X.booth) < 3.5) {
+        u.state = ST.EXTRACT; boothUser = u; u.started = false; }
+      break; }
+    case ST.STALLED:
+      if (walkTo(u, u.target, u.speed, dt)) setAnim(u, 'Idle'); break;
+    case ST.EXTRACT:
+      if (walkTo(u, X.booth, u.speed * 0.8, dt)) { look(u, X.booth.clone().add(new THREE.Vector3(0, 0, 3)));
+        if (!u.started && !X.active) { u.started = true; u.gasStart = u.gas;
+          startExtraction(() => { boothUser = null; u.gas = 0; u.state = ST.LEAVE; u.path = [X.exit.clone(), ...findPath(X.exit, randomPasture())]; onExtracted(); }); } }
+      if (u.started && X.active) u.gas = u.gasStart * (1 - X.progress);
+      break;
+    case ST.LEAVE:
+      if (followPath(u, dt)) { u.state = ST.WANDER; wander(u); } break;
+  }
+  u.root.position.copy(u.pos); u.root.rotation.y = u.rotY;
+  u.glow.uGas.value = u.gas; u.glow.uTime.value = gameT; u.glow.uBelly.value.copy(u.belly).multiplyScalar(u.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), u.rotY).add(u.pos);
+}
+
+// ---------------------------------------------------------------- input
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+const canvas = renderer.domElement;
+let joy = null, lookT = null, mouseDrag = null; const J = {x: 0, y: 0};
+const joyEl = $('joy'), knob = joyEl.firstElementChild, JR = 50;
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') {
+    if (!document.pointerLockElement && started) canvas.requestPointerLock?.();
+    mouseDrag = {x: e.clientX, y: e.clientY}; return; }
+  canvas.setPointerCapture(e.pointerId);
+  if (e.clientX < innerWidth * 0.45 && !joy) { joy = {id: e.pointerId, x: e.clientX, y: e.clientY};
+    joyEl.style.display = 'block'; joyEl.style.left = e.clientX + 'px'; joyEl.style.top = e.clientY + 'px'; knob.style.transform = ''; }
+  else if (!lookT) lookT = {id: e.pointerId, x: e.clientX, y: e.clientY};
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') {
+    if (document.pointerLockElement) { P.yaw -= e.movementX * 0.0028; P.pitch = THREE.MathUtils.clamp(P.pitch - e.movementY * 0.0028, -1.15, 0.55); }
+    else if (mouseDrag && e.buttons) { P.yaw -= (e.clientX - mouseDrag.x) * 0.006; P.pitch = THREE.MathUtils.clamp(P.pitch - (e.clientY - mouseDrag.y) * 0.006, -1.15, 0.55); mouseDrag = {x: e.clientX, y: e.clientY}; }
+    return; }
+  if (joy && e.pointerId === joy.id) { let dx = e.clientX - joy.x, dy = e.clientY - joy.y; const d = Math.hypot(dx, dy);
+    if (d > JR) { dx *= JR / d; dy *= JR / d; } J.x = dx / JR; J.y = dy / JR; knob.style.transform = `translate(${dx}px,${dy}px)`; }
+  else if (lookT && e.pointerId === lookT.id) { P.yaw -= (e.clientX - lookT.x) * 0.0065; P.pitch = THREE.MathUtils.clamp(P.pitch - (e.clientY - lookT.y) * 0.005, -1.15, 0.55);
+    lookT.x = e.clientX; lookT.y = e.clientY; }
+});
+const endPtr = e => { if (joy && e.pointerId === joy.id) { joy = null; J.x = J.y = 0; joyEl.style.display = 'none'; }
+  if (lookT && e.pointerId === lookT.id) lookT = null; if (e.pointerType === 'mouse') mouseDrag = null; };
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+let shakeBtn = false;
+const bShake = $('bShake');
+bShake.addEventListener('pointerdown', e => { e.preventDefault(); shakeBtn = true; bShake.setAttribute('aria-pressed', 'true'); bShake.setPointerCapture(e.pointerId); });
+const shakeUp = () => { shakeBtn = false; bShake.setAttribute('aria-pressed', 'false'); };
+bShake.addEventListener('pointerup', shakeUp); bShake.addEventListener('pointercancel', shakeUp);
+let refillBtn = false; $('bRefill').addEventListener('pointerdown', e => { e.preventDefault(); refillBtn = true; });
+addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------------------------------------------------------------- player + camera
+const ray = new THREE.Vector3();
+function playerUpdate(dt) {
+  if (keys.ArrowLeft) P.yaw += 2.2 * dt; if (keys.ArrowRight) P.yaw -= 2.2 * dt;
+  if (keys.ArrowUp) P.pitch = Math.min(0.55, P.pitch + 1.5 * dt); if (keys.ArrowDown) P.pitch = Math.max(-1.15, P.pitch - 1.5 * dt);
+  let ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), iz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
+  let mag = Math.min(1, Math.hypot(ix, iz)); let running = keys.ShiftLeft || keys.ShiftRight;
+  if (J.x || J.y) { ix = J.x; iz = J.y; mag = Math.min(1, Math.hypot(ix, iz)); running = mag > 0.92; }
+  P.shaking = !!keys.KeyE || shakeBtn;
+  let moving = false;
+  if (mag > 0.12) {
+    const n = Math.hypot(ix, iz); const dxL = ix / n, dzL = iz / n;
+    const s = Math.sin(P.yaw), c = Math.cos(P.yaw);
+    const wx = dxL * c + dzL * s, wz = -dxL * s + dzL * c;
+    const spd = running ? P.run : P.walk * (J.x || J.y ? Math.max(0.55, mag / 0.92) : 1);
+    // unicorns are solid too: don't walk into them, nudge them instead
+    let px = P.pos.x + wx * spd * dt, pz = P.pos.z + wz * spd * dt;
+    const before = P.pos.clone(); moveCircle(P.pos, wx * spd * dt, wz * spd * dt, P.r);
+    for (const u of unicorns) { const dx = P.pos.x - u.pos.x, dz = P.pos.z - u.pos.z, d = Math.hypot(dx, dz), m = u.r + P.r;
+      if (d < m && d > 1e-4) { const push = (m - d) * 0.6; const t = P.pos.clone(); moveCircle(P.pos, dx / d * push, dz / d * push, P.r); } }
+    P.face = lerpAngle(P.face, Math.atan2(wx, wz), Math.min(1, dt * 12)); moving = true;
+    ron.play(running ? 'Run' : 'Walk', running ? P.run / 2.7 : spd / 0.38);
+  } else ron.play('Idle');
+  ron.root.position.set(P.pos.x, -0.01, P.pos.z); ron.root.rotation.y = P.face;
+  // refill
+  let near = null; for (const t of troughs) if (t.obj.position.distanceTo(P.pos) < 3 && t.beans < 0.98) near = t;
+  $('bRefill').classList.toggle('hide', !near);
+  if (near && (keys.KeyR || refillBtn)) { near.refill(); toast('Trough filled'); }
+  refillBtn = false;
+  // camera: orbit behind Ron's shoulder, pulled in if a wall is in the way
+  const pivot = new THREE.Vector3(P.pos.x, 1.55, P.pos.z);
+  const dir = new THREE.Vector3(0, 0, 1).applyEuler(new THREE.Euler(P.pitch, P.yaw, 0, 'YXZ'));
+  const side = new THREE.Vector3(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(0.35);
+  let dist = 3.6;
+  for (let d = 0.4; d <= 3.6; d += 0.1) { ray.copy(pivot).addScaledVector(dir, d).add(side); if (ray.y < 2.4 && solidAt(ray.x, ray.z)) { dist = Math.max(0.6, d - 0.3); break; } }
+  camera.position.copy(pivot).addScaledVector(dir, dist).add(side); if (camera.position.y < 0.25) camera.position.y = 0.25;
+  camera.lookAt(pivot.clone().add(side).addScaledVector(dir, -1));
+  // the sun's shadow box follows Ron
+  sun.target.position.set(P.pos.x, 0, P.pos.z - 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, -40);
+}
+
+// ---------------------------------------------------------------- HUD + loop
+function hud() {
+  $('sStall').textContent = stallOwner.size + '/' + unicorns.length;
+  $('sGas').textContent = unicorns.filter(u => u.gas > 0.55).length;
+  $('sTank').textContent = Math.round(X.level * 100) + '%';
+}
+function simStep(dt, time) {
+  gameT += dt; playerUpdate(dt);
+  for (const u of unicorns) uniUpdate(u, dt);
+  separate();
+  updateExtractor(dt, time ?? gameT); radioUpdate(dt);
+  if ((checkT -= dt) <= 0) { checkT = 1; radioChecks(); }
+  if ((hudT -= dt) <= 0) { hudT = 0.25; hud(); }
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('on');
+  $('hint').classList.toggle('hide', !P.shaking);
+  if (P.shaking) $('hint').textContent = 'Shaking the jellybean bag…';
+}
+let started = false; const clock = new THREE.Clock(); let checkT = 0, hudT = 0, frames = 0, fpsT = 0, slow = 0;
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05); const time = clock.elapsedTime;
+  if (started) {
+    if (!window.__paused) simStep(dt, time);
+    // if the phone struggles, drop the resolution a notch
+    frames++; fpsT += dt; if (fpsT > 3) { const fps = frames / fpsT; frames = 0; fpsT = 0;
+      if (fps < 24 && renderer.getPixelRatio() > 0.75) { renderer.setPixelRatio(Math.max(0.75, renderer.getPixelRatio() - 0.25)); renderer.setSize(innerWidth, innerHeight); } }
+  } else { camera.position.set(-7.2 + Math.sin(time * 0.15) * 2, 2.2, 12); camera.lookAt(0, 2.6, -3); updateExtractor(dt, time); }
+  ron.mixer.update(dt); for (const u of unicorns) { u.mixer.update(dt); if (!started) { u.root.position.copy(u.pos); u.root.rotation.y = u.rotY; } }
+  const pulse = 1.5 + Math.sin(time * 3) * 0.5; glowSigns.forEach(m => m.emissiveIntensity = pulse);
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(tick);
+addEventListener('resize', () => { fitFov(); renderer.setSize(innerWidth, innerHeight); $('rot').classList.toggle('hide', !(TOUCH && innerWidth < innerHeight && started)); });
+
+// ---------------------------------------------------------------- start
+const go = $('go'); go.disabled = false; go.textContent = 'Play'; $('pct').textContent = 'Ready';
+window.__ufd = {sim: (sec) => { for (let i = 0; i < sec * 30; i++) { simStep(1 / 30); ron.mixer.update(1 / 30); unicorns.forEach(u => u.mixer.update(1 / 30)); } }, keys, P, unicorns, X, troughs, stallOwner, say, start: () => begin(), camera, renderer, scene, ST};
+function begin() {
+  if (started) return; started = true; $('start').remove();
+  $('stats').classList.remove('hide'); if (TOUCH) $('btns').classList.remove('hide'); if (canFs) fsBtn.classList.remove('hide');
+  $('rot').classList.toggle('hide', !(TOUCH && innerWidth < innerHeight));
+  try { squelch.play().then(() => { squelch.pause(); squelch.currentTime = 0; }).catch(() => {}); } catch (e) {}
+  if (TOUCH && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {});
+  setTimeout(() => say(pick(["Mornin', Ron. Herd's out grazin'. Billy's been in the jellybeans again, figures.", "Ron, you up? The babies are out in the pasture. Holler if you need me."]), true), 2500);
+  for (const u of unicorns) wander(u);
+}
+go.addEventListener('click', begin);
+const fsEl = document.documentElement, canFs = !!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen) && (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const fsBtn = $('fs');
+fsBtn.addEventListener('click', () => { const on = document.fullscreenElement || document.webkitFullscreenElement;
+  if (on) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else { const r = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl); if (r && r.catch) r.catch(() => fsBtn.classList.add('hide')); } });
+</script>
+</body>
+</html>
