@@ -18,7 +18,9 @@
 <style>
 :root{--pink:#f4a6c4;--pinkd:#d97aa3;--blue:#8cc8f0;--ink:#3a1f33;--cream:#fff7ee;--night:rgba(33,23,51,.86)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#f6c9a8;font:16px/1.35 Fredoka,system-ui,sans-serif;color:var(--ink);
+html{background:linear-gradient(#6396ef 50%,#b08369 50%)}
+html.play{background:#b9d6ec}
+html,body{margin:0;height:100%;overflow:hidden;font:16px/1.35 Fredoka,system-ui,sans-serif;color:var(--ink);
   touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 canvas{display:block;touch-action:none}
 button{font-family:inherit}
@@ -39,11 +41,12 @@ button{font-family:inherit}
 #btns{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;align-items:flex-end}
 .big{width:86px;height:86px;border-radius:50%;border:4px solid #fff;background:var(--pink);color:var(--ink);font-weight:700;font-size:15px;line-height:1.05;
   box-shadow:0 5px 0 var(--pinkd);display:grid;place-items:center;text-align:center;padding:4px;touch-action:none}
+.kc{display:none}@media (pointer:fine){.kc{display:block}.tc{display:none}}
 .big.alt{background:var(--blue);box-shadow:0 5px 0 #5f9fcb;width:70px;height:70px;font-size:14px}
 .big[aria-pressed=true]{transform:translateY(3px);box-shadow:0 2px 0 var(--pinkd);background:#ffc9df}
 #hint{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--night);color:#fff;border-radius:12px;
   padding:6px 12px;font-size:13px;pointer-events:none;white-space:nowrap;max-width:calc(100vw - 230px);overflow:hidden;text-overflow:ellipsis}
-#start{position:fixed;inset:0;z-index:10;background:#f6c9a8 url(title.jpg) 60% 0%/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+#start{position:fixed;inset:0;min-height:100lvh;z-index:10;background:#f6c9a8 url(title.jpg) 60% 0%/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
   padding:0 16px calc(18px + env(safe-area-inset-bottom))}
 #card{width:min(380px,100%);text-align:center}
 #card h1,#card>p{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -63,6 +66,12 @@ button{font-family:inherit}
 #toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);background:var(--cream);border:4px solid var(--pink);border-radius:20px;
   padding:10px 20px;font-size:22px;font-weight:700;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#help{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(62px + env(safe-area-inset-right));width:44px;height:44px;border-radius:12px;border:0;background:var(--night);color:#fff;font-size:24px;font-weight:700;line-height:1}
+@media (pointer:coarse){#help{right:calc(10px + env(safe-area-inset-right))}}
+#helpBox{position:fixed;inset:0;z-index:20;background:rgba(33,23,51,.55);display:grid;place-items:center;padding:12px}
+#helpBox .in{background:var(--cream);border:4px solid var(--pink);border-radius:20px;max-width:560px;width:100%;max-height:calc(100% - 10px);overflow:auto;padding:14px 18px;touch-action:pan-y}
+#helpBox h2{margin:0 0 6px;font-size:22px}#helpBox h3{margin:10px 0 4px;font-size:16px;color:#c2407e}#helpBox ul{margin:0;padding-left:20px;font-size:15px}#helpBox li{margin:2px 0}
+#helpBox button{margin-top:12px;width:100%;min-height:46px;border-radius:23px;border:3px solid #fff;background:linear-gradient(#ff8dc4,#f05fa6);color:#fff;font-size:19px;font-weight:700}
 #fs{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:44px;height:44px;border-radius:12px;border:0;
   background:var(--night);color:#fff;font-size:22px;line-height:1}
 @media (pointer:fine){#btns{display:none}}
@@ -82,6 +91,34 @@ button{font-family:inherit}
 <div id="radio" role="status" aria-live="polite"><img id="walkie" alt=""><div><small>SUZY · over the walkie</small><p id="radioText"></p></div></div>
 <div id="joy"><i></i></div>
 <button id="fs" class="hide" aria-label="Full screen">⛶</button>
+<button id="help" class="hide" aria-label="How to play">?</button>
+<div id="helpBox" class="hide" role="dialog" aria-label="How to play"><div class="in">
+  <h2>How to play</h2>
+  <h3>Controls</h3>
+  <ul class="tc">
+    <li><b>Walk:</b> drag on the left side of the screen. Push all the way to run.</li>
+    <li><b>Look around:</b> drag on the right side.</li>
+    <li><b>Jellybeans button:</b> hold it to shake the bag. Unicorns nearby follow you.</li>
+    <li><b>Refill button:</b> shows up when you're next to a trough that's running low.</li>
+  </ul>
+  <ul class="kc">
+    <li><b>Walk:</b> W A S D. Hold Shift to run.</li>
+    <li><b>Look around:</b> move the mouse (click the game first). Esc lets go of the mouse.</li>
+    <li><b>Shake the jellybean bag:</b> hold E. Unicorns nearby follow you.</li>
+    <li><b>Refill a trough:</b> stand next to it and press R.</li>
+  </ul>
+  <h3>Running the ranch</h3>
+  <ul>
+    <li>Unicorns snack at the troughs and fill up with gas. When a belly <b>glows orange</b> and you hear a squeal, that one's close to blowing.</li>
+    <li>Shake the bag so it follows you, then walk it <b>all the way to the back of the barn</b>, through the little room into the big Fart Extractor hall.</li>
+    <li>Walk up to the <b>pink booth with the gold rail</b> on the left. The unicorn backs in and the machine starts on its own.</li>
+    <li>Each run fills a barrel. It rolls out the hatch onto the trailer at the loading dock. The trailer holds 6.</li>
+    <li>To put one to bed, lead it into an empty stall and let go of the bag.</li>
+    <li>Keep the troughs full. Suzy radios when something needs you.</li>
+    <li>Keep an eye on Billy. He's sneaky.</li>
+  </ul>
+  <button id="helpOk">Got it</button>
+</div></div>
 <div id="btns" class="hide">
   <button class="big alt hide" id="bRefill">Refill trough</button>
   <button class="big" id="bShake" aria-pressed="false">Jelly&shy;beans</button>
@@ -438,6 +475,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
   for (let i = 0; i < 6; i++) { const d = ranch.getObjectByName('XROOM_barrel' + i + '_dust'); if (d) d.visible = false; }   // the old barrels are the empties now
   const tree = ranch.getObjectByName('TREE_5'); if (tree) tree.position.x += 6;   // make room for the loading dock
   clearBox(-4.95, -21.98, 4.95, -23.9, false); clearBox(-4.5, -21.98, 4.5, -23.9);
+  clearBox(-2.12, -21.05, 2.62, -23.9);   // where the old machine stood
   clearBox(-7.6, -23.45, 14.2, -34.6);
 }
 
@@ -980,7 +1018,17 @@ function radioUpdate(dt) {
   else if (radioQ.length) { const m = radioQ.shift(); $('radioText').textContent = '"' + m + '"'; $('radio').classList.add('on');
     radioT = 6 + m.length * 0.03; try { squelch.currentTime = 0; squelch.play(); } catch (e) {} SFX.radio(); }
 }
+const told = new Set(); const tell = (k, m) => { if (told.has(k)) return; told.add(k); say(m, true); };
+function guide() {
+  const f = unicorns.filter(u => u.state === ST.FOLLOW); if (!f.length) return;
+  const gassy = f.find(u => u.gas > 0.4);
+  tell('follow', gassy ? `There you go, ${gassy.name}'s followin' you. She's gassy, so take her through the barn to the Fart Extractor, way in the back.`
+    : `That's it, hon, ${f[0].name}'s followin' you. Walk her into an empty stall to tuck her in, or take the gassy ones out back to the extractor.`);
+  if (gassy && P.pos.z < -19.2 && P.pos.z > -24) tell('hall', "Keep goin', Ron, the extractor's in the big room. Walk her up to that pink booth with the gold rail on the left.");
+  if (gassy && P.pos.z <= -24) tell('booth', "Get her right up by the booth and she'll back on in. The machine does the rest.");
+}
 function radioChecks() {
+  guide();
   for (const u of unicorns) if (u.gas >= 0.97 && u.state !== ST.EXTRACT && u.state !== ST.FOLLOW && cooled('gas', 120) && cooled('gas' + u.name, 300)) {
     say(u.kind === 'billy' ? pick(["Ron, Billy's about to blow again. Get him to the extractor before he clears the pasture.", "Ron! Billy's belly is glowin'. Extractor, hon, quick."])
       : pick([`Ron! We've got one about to blow! ${u.name}'s belly is glowin' like a nightlight. Get her to the extractor.`, `Ron, ${u.name} is all puffed up, she's gonna pop. Extractor, now!`])); }
@@ -1101,7 +1149,7 @@ function uniUpdate(u, dt) {
       else { setAnim(u, 'Idle'); uniMove(u, 0, 0, dt); look(u, P.pos); }
       const s = stallAt(u.pos);
       if (s >= 0 && !P.shaking && claimStall(s, u)) { u.stall = s; u.state = ST.STALLED; u.target = stallCenter(s); }
-      else if (u.gas > 0.5 && !X.active && X.drain === 0 && X.barrels < X.maxBarrels && !boothUser && u.pos.distanceTo(X.booth) < 4 && P.pos.distanceTo(X.booth) < 3.5) {
+      else if (u.gas > 0.4 && !X.active && X.drain === 0 && X.barrels < X.maxBarrels && !boothUser && u.pos.distanceTo(X.booth) < 5.5 && P.pos.distanceTo(X.booth) < 6) {
         u.state = ST.EXTRACT; boothUser = u; u.started = false; }
       break; }
     case ST.STALLED:
@@ -1216,11 +1264,11 @@ function simStep(dt, time) {
   $('hint').classList.toggle('hide', !P.shaking);
   if (P.shaking) $('hint').textContent = 'Shaking the jellybean bag…';
 }
-let birdT = 4; let started = false; const clock = new THREE.Clock(); let checkT = 0, hudT = 0, frames = 0, fpsT = 0, slow = 0;
+let birdT = 4, helpOpen = false; let started = false; const clock = new THREE.Clock(); let checkT = 0, hudT = 0, frames = 0, fpsT = 0, slow = 0;
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05); const time = clock.elapsedTime;
   if (started) {
-    if (!window.__paused) simStep(dt, time);
+    if (!window.__paused && !helpOpen) simStep(dt, time);
     // if the phone struggles, drop the resolution a notch
     frames++; fpsT += dt; if (fpsT > 3) { const fps = frames / fpsT; frames = 0; fpsT = 0;
       if (fps < 24 && renderer.getPixelRatio() > 0.75) { renderer.setPixelRatio(Math.max(0.75, renderer.getPixelRatio() - 0.25)); renderer.setSize(innerWidth, innerHeight); } }
@@ -1233,10 +1281,11 @@ renderer.setAnimationLoop(tick);
 addEventListener('resize', () => { fitFov(); renderer.setSize(innerWidth, innerHeight); $('rot').classList.toggle('hide', !(TOUCH && innerWidth < innerHeight && started)); });
 
 // ---------------------------------------------------------------- start
-const go = $('go'); go.disabled = false; go.textContent = 'PLAY'; $('pct').textContent = 'Ready';
+const go = $('go'); go.disabled = false; go.textContent = 'PLAY'; $('pct').textContent = 'Ready'; $('bar').firstElementChild.style.width = '100%';
 window.__THREE = THREE; window.__ufd = {bag, handBone, sim: (sec) => { for (let i = 0; i < sec * 30; i++) { simStep(1 / 30); ron.mixer.update(1 / 30); unicorns.forEach(u => u.mixer.update(1 / 30)); } }, keys, P, unicorns, X, troughs, stallOwner, say, start: () => begin(), camera, renderer, scene, ST, startExtraction, updateExtractor, SFX, findPath};
 function begin() {
-  if (started) return; started = true; $('start').remove(); SFX.init();
+  if (started) return; started = true; $('start').remove(); SFX.init(); document.documentElement.classList.add('play'); $('help').classList.remove('hide');
+  setTimeout(() => toast('Tap ? any time for how to play'), 9000);
   $('stats').classList.remove('hide'); if (TOUCH) $('btns').classList.remove('hide'); if (canFs) fsBtn.classList.remove('hide');
   $('rot').classList.toggle('hide', !(TOUCH && innerWidth < innerHeight));
   try { squelch.play().then(() => { squelch.pause(); squelch.currentTime = 0; }).catch(() => {}); } catch (e) {}
@@ -1245,6 +1294,9 @@ function begin() {
   for (const u of unicorns) wander(u);
 }
 go.addEventListener('click', begin);
+const openHelp = on => { helpOpen = on; $('helpBox').classList.toggle('hide', !on); if (on && document.pointerLockElement) document.exitPointerLock(); };
+$('help').addEventListener('click', () => openHelp(true)); $('helpOk').addEventListener('click', () => openHelp(false));
+addEventListener('keydown', e => { if (e.code === 'Slash' || e.code === 'KeyH') openHelp(!helpOpen); });
 document.addEventListener('pointerdown', () => SFX.init(), {once: false, passive: true});
 // iPhone Safari ignores "no zoom" in the viewport tag: block pinch and double-tap zoom ourselves, and snap back if it slips through
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), {passive: false}));
