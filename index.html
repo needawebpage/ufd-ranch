@@ -355,11 +355,11 @@ for (const [n, x, z, deg, y, solid, sc = 1] of PROPS) {
   const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   for (let i = 1; i <= 10; i++) {
     const r = { x0: i % 2 === 0 ? 2.15 : -5.0, z0: -(4 + ((i - 1) >> 1) * 3 + 3) };
-    for (let k = 0; k < 3; k++) {   // a few overlapping drifts so it doesn't look like one flat sticker
+    for (let k = 0; k < 5; k++) {   // a few overlapping drifts so it doesn't look like one flat sticker
       const m = new THREE.Mesh(geo, mat); m.receiveShadow = true;
-      const w = 1.7 + Math.random() * 0.8;
-      m.scale.set(w, 1, w * (0.8 + Math.random() * 0.3)); m.rotation.y = Math.random() * Math.PI * 2;
-      m.position.set(r.x0 + 0.5 + Math.random() * 1.85, 0.03 + k * 0.004, r.z0 + 0.5 + Math.random() * 2.0); scene.add(m);
+      const w = 1.4 + Math.random() * 0.45;   // kept square-on with the walls so none pokes out under the door
+      m.scale.set(w, 1, w * (0.85 + Math.random() * 0.15)); m.rotation.y = Math.floor(Math.random() * 4) * Math.PI / 2 + (Math.random() - 0.5) * 0.2;
+      m.position.set(r.x0 + 0.95 + Math.random() * 0.95, 0.105 + k * 0.004, r.z0 + 0.95 + Math.random() * 1.1); scene.add(m);
     }
   }
 }
