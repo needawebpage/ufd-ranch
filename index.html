@@ -154,7 +154,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // ---------------------------------------------------------------- assets
 const BLOB = {};
-const BUILD = '202612160324';   // bump on every release so phones never reuse an old model
+const BUILD = '202612160330';   // bump on every release so phones never reuse an old model
 const url = n => BLOB[n] || (n + '?v=' + BUILD);
 const SIZES = {'ranch.glb':7665396,'ron.glb': 930448,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
   'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724,'p_sack.glb':206224};
@@ -840,6 +840,26 @@ const fGeo = new THREE.BufferGeometry(); fGeo.setAttribute('position', new THREE
 const puffs = new THREE.Points(fGeo, new THREE.PointsMaterial({size: 1.3, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
 puffs.frustumCulled = false; scene.add(puffs);
 
+// ---- twisters: a rainbow swirl from the unicorn's backside straight up into the hood, and one inside the tank
+function vortexMat() { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  uniforms: {time: {value: 0}, k: {value: 0}, dir: {value: 1}},
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `uniform float time, k, dir; varying vec2 vUv;
+    vec3 rainbow(float h){ return 0.5 + 0.5*cos(6.2832*(h + vec3(0.0,0.33,0.67))); }
+    void main(){
+      float u = vUv.x, v = vUv.y;
+      float s1 = fract(u*3.0 + v*2.2 - time*1.6*dir), s2 = fract(u*2.0 - v*1.4 - time*1.1*dir + 0.37);
+      float band = smoothstep(0.0, 0.12, s1)*(1.0 - smoothstep(0.35, 0.6, s1)) + 0.55*smoothstep(0.0, 0.1, s2)*(1.0 - smoothstep(0.2, 0.4, s2));
+      float fade = smoothstep(0.0, 0.12, v)*(1.0 - smoothstep(0.85, 1.0, v));
+      vec3 c = rainbow(u + v*0.8 - time*0.25) * 0.85;
+      gl_FragColor = vec4(c * band * fade * k, 1.0);
+      #include <colorspace_fragment>
+    }`}); }
+const boothVortex = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.08, 2.4, 40, 1, true), vortexMat());
+boothVortex.position.set(BX, 0.6 + 2.4 / 2, BZ - 0.2); boothVortex.renderOrder = 6; root.add(boothVortex);
+const boothVortex2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.05, 2.4, 32, 1, true), vortexMat());
+boothVortex2.position.copy(boothVortex.position); boothVortex2.renderOrder = 6; root.add(boothVortex2);
+const tankVortex = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.95, 1, 40, 1, true), vortexMat()); tankVortex.renderOrder = 5; root.add(tankVortex);
 // ---- state
 const X = {
   level: 0, swirl: 0, active: false, progress: 0, t: 0, dur: 8, onDone: null, drain: 0, barrels: 0, loaded: 0, maxBarrels: 6, fillT: -1, pressT: -1,
@@ -874,7 +894,8 @@ function updateExtractor(dt, time) {
     if (X.t >= X.dur) { X.active = false; tubeA.on = false; X.drain = 1; drawScreen(); SFX.extracted();
       const b = makeBarrel(); b.phase = 'arrive'; b.x = CXA + 0.45; b.slot = X.barrels; X.barrels++; b.g.position.set(b.x, CY, CZ0); moving.push(b);
       const f = X.onDone; X.onDone = null; if (f) f(); } }
-  else X.swirl = Math.max(0, X.swirl - dt / (X.fillT >= 0 ? 6 : 2.5));
+  else if (X.fillT >= 0) X.swirl = Math.min(0.85, X.swirl + dt);   // keeps swirling while it drains
+  else X.swirl = Math.max(0, X.swirl - dt / 2.5);
   flowTube(tubeA, dt); flowTube(tubeB, dt);
   // the barrels: roll in under the hopper, fill, get capped, roll out the hatch and hop onto the trailer
   let belt = false;
@@ -903,15 +924,22 @@ function updateExtractor(dt, time) {
   portGlass.emissiveIntensity = 1.2 + busy * 2.2 + 0.25 * Math.sin(time * 4);
   for (const nd of needles) nd.n.rotation.z = 2.1 - (0.3 + busy * 2.6 + X.level * 0.9) - busy * 0.15 * Math.sin(time * 11 + nd.seed * 5);
   wheel.rotation.x += dt * X.swirl * 3;
+  { const on = X.active ? Math.min(1, X.t / 0.8) * (1 - ss(X.t, X.dur - 0.6, X.dur)) : 0;
+    for (const v of [boothVortex, boothVortex2]) { v.material.uniforms.time.value = time * (v === boothVortex ? 1 : 1.5); v.material.uniforms.k.value = on * (v === boothVortex ? 0.5 : 0.32); v.rotation.y = time * (v === boothVortex ? 2.5 : -3.5); v.visible = on > 0.01; }
+    // inside the tank: while it fills the swirl pours down from the top; while it drains it twists up out of the dust toward the outlet
+    const surf = TY0 + TH * X.level, top = TY0 + TH - 0.05, h = Math.max(0.05, top - surf);
+    const tk = X.active ? 0.3 * on : (X.fillT >= 0 ? 0.5 * Math.min(1, X.fillT / 0.6) * (1 - ss(X.fillT, 4.0, 4.5)) : 0);
+    tankVortex.visible = tk > 0.01 && h > 0.15; tankVortex.scale.set(1, h, 1); tankVortex.position.set(TX, surf + h / 2, TZ); tankVortex.rotation.y = time * 3;
+    tankVortex.material.uniforms.time.value = time; tankVortex.material.uniforms.k.value = tk; tankVortex.material.uniforms.dir.value = X.active ? -1 : 1; }
   hoodRing.position.y = 2.98 + Math.sin(time * 47) * 0.006 * X.swirl;
   // sparkles from the unicorn up into the hood
   for (let i = 0; i < NP; i++) {
     if (pLife[i] < 0) { if (X.active && Math.random() < dt * 30) { pLife[i] = 0; pSeed[i] = Math.random(); } else { pPos[i * 3 + 1] = -50; continue; } }
     pLife[i] += dt / 1.3; if (pLife[i] > 1) { pLife[i] = -1; continue; }
-    const u = pLife[i], s = pSeed[i], a = s * 40 + u * 9, r = 0.35 * (1 - u) + 0.05;
-    pPos[i * 3] = THREE.MathUtils.lerp(X.booth.x, X.hood.x, u * u) + Math.cos(a) * r;
-    pPos[i * 3 + 1] = THREE.MathUtils.lerp(0.55, X.hood.y, u) + Math.sin(a * 0.7) * 0.05;
-    pPos[i * 3 + 2] = THREE.MathUtils.lerp(X.booth.z, X.hood.z, u * u) + Math.sin(a) * r;
+    const u = pLife[i], s = pSeed[i], a = s * 6.283 + u * 14 + time * 2.5, r = 0.1 + 0.62 * u * (0.8 + 0.4 * ((s * 7.3) % 1));
+    pPos[i * 3] = X.booth.x + Math.cos(a) * r;
+    pPos[i * 3 + 1] = 0.75 + (X.hood.y - 0.8) * u;
+    pPos[i * 3 + 2] = X.booth.z - 0.12 + Math.sin(a) * r;
     const c = new THREE.Color().setHSL((s + time * 0.2) % 1, 0.9, 0.7); pCol[i * 3] = c.r; pCol[i * 3 + 1] = c.g; pCol[i * 3 + 2] = c.b; }
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
   // pastel puffs out of the vent stack while it works
@@ -1108,6 +1136,8 @@ const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Ma
 const look = (u, p) => { u.rotY = lerpAngle(u.rotY, Math.atan2(p.x - u.pos.x, p.z - u.pos.z), 0.1); };
 
 // hard rule after everyone moves: no two bodies overlap. Whoever is busy (in the booth, settled in a stall) holds still; Ron gets nudged less.
+// stand on top of the booth's platform instead of sinking into it
+function boothLift(p) { const d = Math.hypot(p.x - X.booth.x, p.z - X.booth.z); return 0.235 * (1 - THREE.MathUtils.smoothstep(d, 1.25, 1.45)); }
 function separate() {
   const pinned = u => u.state === ST.EXTRACT || (u.state === ST.STALLED && u.anim === 'Idle');
   for (let k = 0; k < 2; k++) for (let i = 0; i < unicorns.length; i++) for (let j = i + 1; j < unicorns.length; j++) {
@@ -1182,7 +1212,7 @@ function uniUpdate(u, dt) {
     case ST.LEAVE:
       if (followPath(u, dt)) { u.state = ST.WANDER; wander(u); } break;
   }
-  u.root.position.copy(u.pos); u.root.rotation.y = u.rotY;
+  u.root.position.copy(u.pos); u.root.position.y = boothLift(u.pos); u.root.rotation.y = u.rotY;
   u.glow.uGas.value = u.gas; u.glow.uTime.value = gameT;
   { const g = THREE.MathUtils.smoothstep(u.gas, 0.4, 0.95); u.glow.disc.position.set(u.pos.x, 0.02, u.pos.z); u.glow.disc.scale.setScalar(u.kind === 'billy' ? 0.65 : 1.2 * u.scale + 0.1); u.glow.disc.material.opacity = g * (0.55 + 0.15 * Math.sin(gameT * 5)); } u.glow.uBelly.value.copy(u.belly).multiplyScalar(u.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), u.rotY).add(u.pos);
 }
