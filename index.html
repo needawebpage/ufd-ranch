@@ -155,7 +155,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 // ---------------------------------------------------------------- assets
 const BLOB = {};
 const url = n => BLOB[n] || n;
-const SIZES = {'ranch.glb':7665396,'ron.glb':925200,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
+const SIZES = {'ranch.glb':7665396,'ron.glb': 931464,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
   'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724,'p_sack.glb':206224};
 const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -385,7 +385,7 @@ const SFX = (() => {
   let ac = null, out = null, noiseBuf = null, hum = null, pourN = null, lastRattle = 0;
   const S = {on: false};
   S.init = () => {
-    if (ac) { ac.resume?.(); return; }
+    if (ac) { if (ac.state !== 'running') { ac.resume?.().catch(() => {}); } return; }
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // play even with the ringer switch off
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ac = new AC(); out = ac.createGain(); out.gain.value = 0.8;
@@ -405,7 +405,7 @@ const SFX = (() => {
     fl.type = type; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur); fl.Q.value = q;
     env(g, t, a, vol, dur); s.connect(fl); fl.connect(g); g.connect(dest); s.start(t, Math.random()); s.stop(t + a + dur + 0.05); return s; }
   const sparkle = (t, n = 6, base = 2000, vol = 0.05) => { for (let i = 0; i < n; i++) tone(base * (1 + Math.random() * 1.5), t + i * 0.045 + Math.random() * 0.02, 0.18, {type: 'sine', vol}); };
-  const ok = () => ac && S.on && ac.state !== 'closed';
+  const ok = () => { if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume?.().catch(() => {}); return ac && S.on && ac.state === 'running'; };
   const near = d => Math.max(0, 1 - d / 22) ** 1.5;
 
   // little wins
@@ -952,15 +952,22 @@ const bag = new THREE.Group();
 bag.scale.setScalar(1.35); scene.add(bag);
 const handBone = (() => { let h = null; ron.root.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) h = o; }); return h; })();
 const _hp = new THREE.Vector3();
+// the middle of his curled right fist: average a few of the hand's own skinned vertices each frame, wherever the animation puts them
+const fist = (() => { let sm = null; ron.root.traverse(o => { if (o.isSkinnedMesh) sm = o; }); if (!sm || !handBone) return null;
+  const bi = sm.skeleton.bones.indexOf(handBone); const si = sm.geometry.attributes.skinIndex, sw = sm.geometry.attributes.skinWeight; const ids = [];
+  for (let v = 0; v < si.count; v++) { let best = 0, bj = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(v, k); if (w > best) { best = w; bj = si.getComponent(v, k); } }
+    if (bj === bi && best > 0.6) ids.push(v); }
+  const pick = []; for (let k = 0; k < 48 && ids.length; k++) pick.push(ids[Math.floor(k * ids.length / 48)]);
+  const t = new THREE.Vector3();
+  return out => { out.set(0, 0, 0); for (const v of pick) { sm.getVertexPosition(v, t); out.add(t); } return out.multiplyScalar(1 / pick.length).applyMatrix4(sm.matrixWorld); }; })();
 function updateBag(time) {
   if (!handBone) return;
-  ron.root.updateMatrixWorld(true); handBone.getWorldPosition(_hp);
-  // hangs from the fist; swings with his stride, jiggles hard when he shakes it
+  ron.root.updateMatrixWorld(true);
+  if (fist) fist(_hp); else handBone.getWorldPosition(_hp);
   const shake = P.shaking ? 1 : 0;
-  // hang it from his fist: the tie sits in his hand, the sack just clear of his leg
-  const ox = _hp.x - P.pos.x, oz = _hp.z - P.pos.z, ol = Math.hypot(ox, oz) || 1;
-  bag.position.set(_hp.x + ox / ol * 0.06, _hp.y - 0.36 + Math.abs(Math.sin(time * 18)) * 0.05 * shake, _hp.z + oz / ol * 0.06);
-  bag.rotation.set(Math.sin(time * 18) * 0.35 * shake, P.face, Math.sin(time * 23) * 0.3 * shake + Math.sin(time * 3) * 0.04);
+  // the sack hangs from its tie, which is held in the fist; it swings a little with his stride and jiggles hard when he shakes it
+  bag.position.set(_hp.x, _hp.y - 0.34 * bag.scale.y / 1.35 + Math.abs(Math.sin(time * 18)) * 0.04 * shake, _hp.z);
+  bag.rotation.set(Math.sin(time * 18) * 0.3 * shake, P.face, Math.sin(time * 23) * 0.25 * shake + Math.sin(time * 3) * 0.04);
 }
 
 // belly glow: tint the tummy of each unicorn's own material, centred on a moving point
@@ -1293,16 +1300,16 @@ function tick() {
   renderer.render(scene, camera); eatUndo();
 }
 renderer.setAnimationLoop(tick);
-addEventListener('resize', () => { fitFov(); renderer.setSize(innerWidth, innerHeight); $('rot').classList.toggle('hide', !(TOUCH && innerWidth < innerHeight && started)); });
+let rotT = 0; function showRot(on) { clearTimeout(rotT); $('rot').classList.toggle('hide', !on); if (on) rotT = setTimeout(() => $('rot').classList.add('hide'), 5000); }
+addEventListener('resize', () => { fitFov(); renderer.setSize(innerWidth, innerHeight); showRot(TOUCH && innerWidth < innerHeight && started); });
 
 // ---------------------------------------------------------------- start
 const go = $('go'); go.disabled = false; go.textContent = 'PLAY'; $('pct').textContent = 'Ready'; $('bar').firstElementChild.style.width = '100%';
 window.__THREE = THREE; window.__ufd = {bag, handBone, sim: (sec) => { for (let i = 0; i < sec * 30; i++) { simStep(1 / 30); ron.mixer.update(1 / 30); unicorns.forEach(u => u.mixer.update(1 / 30)); } }, keys, P, unicorns, X, troughs, stallOwner, say, start: () => begin(), camera, renderer, scene, ST, startExtraction, updateExtractor, SFX, findPath};
 function begin() {
   if (started) return; started = true; $('start').remove(); SFX.init(); document.documentElement.classList.add('play'); $('help').classList.remove('hide');
-  setTimeout(() => toast('Tap ? any time for how to play'), 9000);
   $('stats').classList.remove('hide'); if (TOUCH) $('btns').classList.remove('hide'); if (canFs) fsBtn.classList.remove('hide');
-  $('rot').classList.toggle('hide', !(TOUCH && innerWidth < innerHeight));
+  showRot(TOUCH && innerWidth < innerHeight);
   try { squelch.play().then(() => { squelch.pause(); squelch.currentTime = 0; }).catch(() => {}); } catch (e) {}
   if (TOUCH && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {});
   setTimeout(() => say(pick(["Mornin', Ron. Herd's out grazin'. Billy's been in the jellybeans again, figures.", "Ron, you up? The babies are out in the pasture. Holler if you need me."]), true), 2500);
@@ -1312,7 +1319,9 @@ go.addEventListener('click', begin);
 const openHelp = on => { helpOpen = on; $('helpBox').classList.toggle('hide', !on); if (on && document.pointerLockElement) document.exitPointerLock(); };
 $('help').addEventListener('click', () => openHelp(true)); $('helpOk').addEventListener('click', () => openHelp(false));
 addEventListener('keydown', e => { if (e.code === 'Slash' || e.code === 'KeyH') openHelp(!helpOpen); });
-document.addEventListener('pointerdown', () => SFX.init(), {once: false, passive: true});
+// iPhone pauses web audio when you switch apps and only lets a page restart it from a finished tap (touchend/click), so wake it on all of these
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, () => { if (started) SFX.init(); }, {passive: true, capture: true});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && started) SFX.init(); });
 // iPhone Safari ignores "no zoom" in the viewport tag: block pinch and double-tap zoom ourselves, and snap back if it slips through
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), {passive: false}));
 document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, {passive: false});
