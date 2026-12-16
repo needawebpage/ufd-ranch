@@ -23,6 +23,13 @@ html.play{background:#b9d6ec}
 html,body{margin:0;height:100%;overflow:hidden;font:16px/1.35 Fredoka,system-ui,sans-serif;color:var(--ink);
   touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 canvas{display:block;touch-action:none}
+/* iPhone Safari: let the page scroll a little so a swipe up makes Safari tuck its address bar away; the game itself stays pinned */
+html.iosweb,html.iosweb body{height:auto;overflow-x:hidden;overflow-y:auto}
+html.iosweb body{min-height:calc(100lvh + 140px)}
+html.iosweb canvas{position:fixed;top:0;left:0}
+#fsTip{display:none;margin:0 0 8px;padding:6px 14px;border-radius:16px;background:rgba(33,23,51,.72);color:#fff;font-size:14px;text-align:center}
+html.iosweb #fsTip{display:block}
+#fsTip.gone{display:none!important}
 button{font-family:inherit}
 .hide{display:none!important}
 #stats{position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;max-width:70vw}
@@ -60,7 +67,7 @@ button{font-family:inherit}
 .how{text-align:left;font-size:13px;margin-top:10px;background:rgba(255,247,238,.9);border-radius:14px;padding:7px 11px}
 .how b{font-weight:600}
 @media (max-height:430px){#go{min-height:48px;font-size:20px}.how{display:none}}
-@media (orientation:portrait){#start{background-position:88% 0%}}
+@media (orientation:portrait){#start{background-image:url(title_tall.jpg);background-position:50% 30%}#start .how{display:none!important}}
 #rot{position:fixed;inset:auto 0 calc(120px + env(safe-area-inset-bottom)) 0;text-align:center;pointer-events:none}
 #rot span{background:var(--night);color:#fff;border-radius:12px;padding:5px 10px;font-size:13px}
 #toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);background:var(--cream);border:4px solid var(--pink);border-radius:20px;
@@ -79,10 +86,18 @@ button{font-family:inherit}
 </style>
 </head>
 <body>
+<script>
+// iPhone/iPad Safari (not opened from the Home Screen icon)
+if (/iP(hone|od|ad)/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) {
+  document.documentElement.classList.add('iosweb');
+  addEventListener('scroll', () => { if (scrollY > 30) { const t = document.getElementById('fsTip'); if (t) t.innerHTML = 'Nice. Want it full screen every time? Share, then <b>Add to Home Screen</b>.'; } }, {passive: true});
+}
+</script>
 <div id="start"><div id="card">
   <h1>UFD <span>Ranch</span></h1>
   <p>Wrangle the herd. Stall the sleepy ones. Get the gassy ones to the Fart Extractor before they blow.</p>
   <div id="bar"><i></i></div><div id="pct">Loading the ranch…</div>
+  <div id="fsTip">Swipe up for full screen. For the full game screen every time: Share, then <b>Add to Home Screen</b>.</div>
   <button id="go" disabled>Loading…</button>
   <div class="how" id="howTouch"><b>Phone:</b> left thumb walks (push all the way to run) · drag the right side to look around · hold <b>Jellybeans</b> to call the herd · <b>Refill</b> shows up by an empty trough</div>
   <div class="how" id="howKeys"><b>Computer:</b> WASD walk · Shift run · mouse looks (click to grab it, Esc lets go) · hold E to shake the jellybean bag · R refills a trough</div>
