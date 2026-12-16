@@ -154,7 +154,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // ---------------------------------------------------------------- assets
 const BLOB = {};
-const BUILD = '202612152323';   // bump on every release so phones never reuse an old model
+const BUILD = '202612160324';   // bump on every release so phones never reuse an old model
 const url = n => BLOB[n] || (n + '?v=' + BUILD);
 const SIZES = {'ranch.glb':7665396,'ron.glb': 930448,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
   'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724,'p_sack.glb':206224};
@@ -783,13 +783,9 @@ wbox(4.0, KY + 0.5, KZ0 - 0.05, 6.7, KY + 2.2, KZ0 + 0.03, mBeam);
 { const b = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.5), new THREE.MeshStandardMaterial({map: chalkTex, roughness: 0.9})); b.position.set(5.35, KY + 1.35, KZ0 + 0.04); root.add(b); }
 
 // ---- odds and ends: rug, hay, the vent stack on the roof
-{ const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  g.fillStyle = '#f4a3c4'; g.beginPath(); g.arc(256, 256, 250, 0, 7); g.fill(); g.fillStyle = '#ffe4ef'; g.beginPath(); g.arc(256, 256, 214, 0, 7); g.fill();
-  g.fillStyle = '#f4a3c4'; g.beginPath(); g.arc(256, 256, 200, 0, 7); g.fill();
-  g.fillStyle = '#ffe4ef'; for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2; g.beginPath(); g.ellipse(256 + Math.cos(a) * 170, 256 + Math.sin(a) * 170, 18, 9, a + 1.2, 0, 7); g.fill(); }
-  g.font = 'bold 130px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('UFD', 256, 262);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.35, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({map: t, roughness: 1})); rug.position.set(-0.6, 0.05, -27.2); rug.receiveShadow = true; root.add(rug); }
+{ const t = new THREE.TextureLoader().load(url('rug_dusty.webp')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;   // the UFD rug: Dusty in the middle
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.55, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({map: t, roughness: 1, transparent: true, alphaTest: 0.5}));
+  rug.position.set(-0.6, 0.05, -27.0); rug.receiveShadow = true; root.add(rug); }
 if (propG.haybales) for (const [x, z, d] of [[-6.1, -24.7, 90], [6.0, -24.8, 80], [6.1, -33.0, 0]]) {
   const o = propG.haybales.scene.clone(true); o.position.set(x, 0, z); o.rotation.y = THREE.MathUtils.degToRad(d); o.scale.setScalar(1.25); root.add(o);
   const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()); solidify(x, z, sz.x * 0.9, sz.z * 0.9, 0); }
