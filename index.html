@@ -154,9 +154,9 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // ---------------------------------------------------------------- assets
 const BLOB = {};
-const BUILD = '202612160330';   // bump on every release so phones never reuse an old model
+const BUILD = '202612160344';   // bump on every release so phones never reuse an old model
 const url = n => BLOB[n] || (n + '?v=' + BUILD);
-const SIZES = {'ranch.glb':7665396,'ron.glb': 930448,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
+const SIZES = {'p_m_booth.glb':498236,'p_m_tankbase.glb':370580,'p_m_dome.glb':377392,'p_m_console.glb':461492,'p_m_hopper.glb':432484,'p_m_press.glb':428960,'p_m_panel.glb':471660,'p_m_barrel.glb':417128,'ranch.glb':7665396,'ron.glb': 930448,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
   'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724,'p_sack.glb':206224};
 const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -272,9 +272,9 @@ const texLoad = f => new Promise(res => new THREE.TextureLoader().load(url(f), t
 const [[ranchG, ronG, uniG, billyG, troughG, fenceG, collide, nav, screenReady, screenRun], propList] = await Promise.all([Promise.all([
   load('ranch.glb'), load('ron.glb'), load('unicorn_dusty.glb'), load('billy.glb'), load('trough_long.glb'), load('fence_game.glb'),
   readPng(url('collide.png')), readPng(url('nav.png')), texLoad('decal_screen.png'), texLoad('screen_extracting.png')
-]), Promise.all(['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack'].map(n => load('p_' + n + '.glb')))]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
+]), Promise.all(['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack', 'm_booth', 'm_tankbase', 'm_dome', 'm_console', 'm_hopper', 'm_press', 'm_panel', 'm_barrel'].map(n => load('p_' + n + '.glb')))]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
 SOLID = collide; NAV = nav;
-const PROP_NAMES = ['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack'];
+const PROP_NAMES = ['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack', 'm_booth', 'm_tankbase', 'm_dome', 'm_console', 'm_hopper', 'm_press', 'm_panel', 'm_barrel'];
 const propG = Object.fromEntries(PROP_NAMES.map((n, i) => [n, propList[i]]));
 
 // ---------------------------------------------------------------- the barn
@@ -477,6 +477,7 @@ const dot = (() => { const c = document.createElement('canvas'); c.width = c.hei
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const MACH = !!(propG.m_booth && propG.m_tankbase && propG.m_dome);   // the detailed machine parts
 
 // ---- clear out the old back room and the yard behind it
 { const sign = ranch.getObjectByName('EXTRACTOR_sign');
@@ -624,7 +625,7 @@ for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, kn = new THREE.Mesh
 rod(V(CX + 0.42, 0.95, CZ), V(CX + 0.5, 0.95, CZ), 0.04, brass);
 
 // ---- the big tank: pink pedestal with glowing portholes, a two-story glass column, a pink-and-copper dome
-const TX = -0.8, TZ = -31.2, TR = 1.4, TY0 = 1.1, TH = 4.2;
+const TX = -0.8, TZ = -31.2, TR = 1.4, TY0 = MACH ? 1.62 : 1.1, TH = MACH ? 3.68 : 4.2;
 cyl(1.75, 1.1, pinkP, TX, 0.55, TZ, 0, 0, 0, 48); ring(1.76, 0.07, brass, TX, 1.1, TZ); ring(1.77, 0.06, brass, TX, 0.07, TZ);
 for (let k = -3; k <= 3; k++) { const a = k * 0.32, x = TX + 1.76 * Math.sin(a), z = TZ + 1.76 * Math.cos(a);
   put(new THREE.CircleGeometry(0.15, 20), portGlass, x, 0.6, z, 0, a, 0); ring(0.16, 0.035, brass, x, 0.6, z, 0, a, 0); }
@@ -658,9 +659,9 @@ const tankMat = new THREE.ShaderMaterial({
       float sp = fract(u*2.0 + h*2.6 - t*(0.25 + 1.4*swirl));
       float rib = smoothstep(0.0, 0.07, sp)*(1.0 - smoothstep(0.2, 0.36, sp));
       vec3 sc = rainbow(u*2.0 + h*2.0 + t*0.5)*rib*swirl;
-      vec3 col = mix(glass, dust*1.2, inD) + sc*1.4*(1.0 - inD*0.4) + vec3(tw)*(inD + 0.35*(1.0 - inD));
+      vec3 col = mix(glass, mix(vec3(1.0,0.85,0.95), dust, 0.55)*1.15, inD) + sc*0.9*(1.0 - inD*0.4) + vec3(tw)*(1.4*inD + 0.35*(1.0 - inD));
       float hl = (1.0 - smoothstep(0.0, 0.015, abs(u - 0.18)))*0.45 + (1.0 - smoothstep(0.0, 0.006, abs(u - 0.215)))*0.3;
-      float alpha = mix(0.1 + 0.4*fr + 0.5*hl + tw*0.3, 1.0, clamp(inD + rib*swirl*0.85, 0.0, 1.0));
+      float alpha = mix(0.1 + 0.4*fr + 0.5*hl + tw*0.3, 0.42 + 0.3*fr, clamp(inD + rib*swirl*0.5, 0.0, 1.0));
       gl_FragColor = vec4(col + vec3(hl), alpha*(1.0 - back*0.55));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -668,6 +669,34 @@ const tankMat = new THREE.ShaderMaterial({
 });
 const tankBackMat = tankMat.clone(); tankBackMat.uniforms = {...tankMat.uniforms, back: {value: 1}}; tankBackMat.side = THREE.BackSide;
 for (const m of [tankBackMat, tankMat]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(TR, TR, TH, 64, 1, true), m); c.position.set(TX, TY0 + TH / 2, TZ); c.renderOrder = m === tankMat ? 3 : 2; root.add(c); }
+
+// two rainbow ribbons spiralling up inside the tank (the concept's double helix); they show up to the fill level
+const ribbonMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: {time: {value: 0}, level: {value: 0}, k: {value: 0}},
+  vertexShader: `attribute float hgt; varying vec2 vUv; varying float vH; void main(){ vUv = uv; vH = hgt; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `uniform float time, level, k; varying vec2 vUv; varying float vH;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+    vec3 rainbow(float h){ return 0.5 + 0.5*cos(6.2832*(h + vec3(0.0,0.33,0.67))); }
+    void main(){
+      if (vH > level) discard;
+      float edge = smoothstep(0.0, 0.18, vUv.y)*(1.0 - smoothstep(0.82, 1.0, vUv.y));
+      vec3 c = rainbow(vUv.y*0.9 + vUv.x*3.0 - time*0.35)*1.25 + 0.05;
+      vec2 g = floor(vec2(vUv.x*260.0 - time*40.0, vUv.y*10.0)); float sp = step(0.86, hash(g));
+      float top = 1.0 - smoothstep(level - 0.04, level, vH);
+      gl_FragColor = vec4(c + sp*0.8, clamp(1.1*edge + sp*0.3, 0.0, 1.0)*k*(0.55 + 0.45*top));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`});
+for (const ph of [0, Math.PI]) {
+  const N = 220, turns = 2.4, rad = 0.74, w = 0.62, pos = [], uv = [], hg = [], idx = [];
+  for (let i = 0; i <= N; i++) { const t = i / N, a = ph + t * turns * Math.PI * 2, y = 0.08 + t * (TH - 0.25);
+    const ca = Math.cos(a), sa = Math.sin(a), tilt = 0.35;
+    for (const side of [-1, 1]) { const r = rad + side * w * 0.5 * Math.cos(tilt), yy = y + side * w * 0.5 * Math.sin(tilt);
+      pos.push(TX + ca * r, TY0 + yy, TZ + sa * r); uv.push(t, side < 0 ? 0 : 1); hg.push(t); }
+    if (i < N) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('hgt', new THREE.Float32BufferAttribute(hg, 1)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, ribbonMat); m.renderOrder = 2.5; m.frustumCulled = false; root.add(m); }
 
 // ---- glass tubes: booth hood -> tank dome -> hopper. Dust runs through them while the machine works
 function tubeMat() { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
@@ -700,8 +729,9 @@ function glassTube(pts, r) {
     const c = new THREE.Mesh(new THREE.TorusGeometry(r + 0.02, 0.035, 8, 24), brass); c.position.copy(p);
     c.quaternion.setFromUnitVectors(V(0, 0, 1), tg); c.updateMatrix(); STATIC.push(c); }
   return {m, flow: 0, head: -1, tail: 0, on: false}; }
-const tubeA = glassTube([V(BX, 3.95, BZ), V(BX, 5.3, BZ - 0.1), V(BX + 0.5, 6.45, BZ - 0.8), V(-2.6, 6.65, -30.2), V(-1.7, 6.25, -31.0), V(-1.35, 5.9, -31.1)], 0.17);
-const tubeB = glassTube([V(-0.35, 6.0, -31.1), V(0.3, 6.8, -31.0), V(1.6, 6.95, -30.6), V(2.6, 6.3, -30.15), V(2.9, 5.0, -30.0), V(2.9, 3.3, -30.0)], 0.16);
+const HOOD_TOP = MACH ? 3.3 : 3.95, HOOD_Y = MACH ? 2.62 : 3.0;
+const tubeA = glassTube([V(BX, HOOD_TOP, BZ), V(BX, 5.3, BZ - 0.1), V(BX + 0.5, 6.45, BZ - 0.8), V(-2.6, 6.65, -30.2), V(-1.7, 6.25, -31.0), V(-1.35, 5.9, -31.1)], 0.17);
+const tubeB = glassTube([V(-0.35, 6.0, -31.1), V(0.3, 6.8, -31.0), V(1.6, 6.95, -30.6), V(2.6, 6.3, -30.15), V(2.9, 5.0, -30.0), V(2.9, MACH ? 3.75 : 3.3, -30.0)], 0.16);
 
 // ---- hopper over the conveyor: pink bulb, brass manifold, three nozzles
 const HXp = 2.9, HZ = -30.0;
@@ -712,7 +742,7 @@ for (const dx of [-0.6, 0, 0.6]) { cyl(0.075, 0.3, brass, HXp + dx, 2.12, HZ, 0,
 for (const dx of [-1.0, 1.0]) { wbox(HXp + dx - 0.09, 0, HZ - 0.85, HXp + dx + 0.09, 2.7, HZ - 0.67, pinkD); }
 wbox(HXp - 1.1, 2.55, HZ - 0.86, HXp + 1.1, 2.7, HZ - 0.66, brass); rod(V(HXp, 2.62, HZ - 0.7), V(HXp, 2.62, HZ - 0.1), 0.05, brass);
 const pour = (() => { const m = tubeMat(); m.uniforms.len.value = 0.4;
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(V(HXp, 1.86, HZ), V(HXp, 1.35, HZ)), 4, 0.05, 10), m); mesh.renderOrder = 5; mesh.visible = false; root.add(mesh); return {mesh, m}; })();
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(V(HXp, MACH ? 1.62 : 1.86, HZ), V(HXp, MACH ? 1.4 : 1.35, HZ)), 4, 0.05, 10), m); mesh.renderOrder = 5; mesh.visible = false; root.add(mesh); return {mesh, m}; })();
 
 // ---- the conveyor: from a little feeder box, under the hopper, through the press, out the hatch to the dock
 const CY = 0.7, CZ0 = -30.0, CXA = 1.0, CXB = 8.85;
@@ -793,6 +823,30 @@ const SX = 4.3, SZ = -27.0, SY = RIDGE + 0.12 - (RIDGE + 0.12 - EAVE + 0.12) * S
 cyl(0.34, 3.4, copper, SX, SY + 1.5, SZ, 0, 0, 0, 20); ring(0.36, 0.05, brass, SX, SY + 0.5, SZ); ring(0.36, 0.05, brass, SX, SY + 2.6, SZ);
 put(new THREE.ConeGeometry(0.62, 0.4, 20), copper, SX, SY + 3.55, SZ); cyl(0.05, 0.25, brass, SX, SY + 3.3, SZ, 0, 0, 0, 6);
 
+// ---- the detailed machine: swap the plain shapes for the modelled parts
+if (MACH) {
+  const p = new THREE.Vector3();
+  const gone = (x, y, z) => (Math.hypot(x - BX, z - BZ) < 2.0 && y < HOOD_TOP + 0.3)
+    || (Math.abs(x - CX) < 0.7 && Math.abs(z - CZ) < 0.6)
+    || (Math.hypot(x - TX, z - TZ) < 2.0 && (y < TY0 + 0.12 || y > TY0 + TH - 0.12))
+    || (Math.abs(x - HXp) < 1.25 && Math.abs(z - HZ) < 1.0 && y > 0.85)
+    || (Math.abs(x - PX) < 0.5 && Math.abs(z - CZ0) < 1.2 && y > 0.85 && y < 3.6)
+    || (x > 1.2 && x < 3.7 && y > KY && y < KY + 1.6 && z < KZ0 + 0.7);
+  for (let i = STATIC.length - 1; i >= 0; i--) { p.setFromMatrixPosition(STATIC[i].matrix); if (gone(p.x, p.y, p.z)) STATIC.splice(i, 1); }
+  for (const o of [...root.children]) if (!o.isInstancedMesh && o !== hoodRing && gone(o.position.x, o.position.y, o.position.z) && o.position.y > 0.2) o.visible = false;
+  wheel.visible = false; piston.visible = false; hoodRing.position.y = HOOD_Y - 0.02; hoodRing.scale.setScalar(0.95);
+  const place = (n, x, y, z, s = 1, ry = 0) => { const o = propG[n].scene.clone(true); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s);
+    o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } }); root.add(o); return o; };
+  place('m_booth', BX + 0.28, 0, BZ - 0.05, 1.21);
+  place('m_console', CX, 0, CZ);
+  place('m_tankbase', TX, 0, TZ);
+  place('m_dome', TX, TY0 + TH - 0.06, TZ);
+  place('m_hopper', HXp, 0, HZ);
+  place('m_press', PX, 0, CZ0);
+  place('m_panel', 2.45, KY, KZ0 + 0.5);
+  solidify(HXp, HZ, 2.1, 2.9, 0); solidify(PX, CZ0, 0.9, 2.2, 0);
+}
+
 // ---- merge all the still parts: one mesh per material keeps the phone happy
 { const groups = new Map();
   for (const m of STATIC) { let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix);
@@ -819,14 +873,15 @@ const bSrc = ranch.getObjectByName('XROOM_barrel0_mesh'), dSrc = ranch.getObject
 const bGeo = toFloat(bSrc), dGeo = toFloat(dSrc); bGeo.computeBoundingBox();
 { const bb = bGeo.boundingBox, c = bb.getCenter(new THREE.Vector3()), s = 0.8 / (bb.max.y - bb.min.y);
   for (const g of [bGeo, dGeo]) { g.translate(-c.x, -bb.min.y, -c.z); g.scale(s, s, s); } bGeo.computeBoundingBox(); }
-const BW = (bGeo.boundingBox.max.x - bGeo.boundingBox.min.x) / 2, BH = bGeo.boundingBox.max.y;
+const BW = (bGeo.boundingBox.max.x - bGeo.boundingBox.min.x) / 2, BH = MACH ? 0.72 : bGeo.boundingBox.max.y;
 const dMat = dSrc.material.clone(); dMat.emissive = new THREE.Color(0xffffff); dMat.emissiveMap = dMat.map; if (!dMat.map) dMat.emissive = dMat.color.clone(); dMat.emissiveIntensity = 0.5;
 const lidGeo = new THREE.CylinderGeometry(BW * 0.88, BW * 0.88, 0.05, 28);
 function makeBarrel() { const g = new THREE.Group();
-  const b = new THREE.Mesh(bGeo, bSrc.material); b.castShadow = true; g.add(b);
+  if (MACH && propG.m_barrel) { const b = propG.m_barrel.scene.clone(true); b.traverse(m => { if (m.isMesh) m.castShadow = true; }); g.add(b); }
+  else { const b = new THREE.Mesh(bGeo, bSrc.material); b.castShadow = true; g.add(b); }
   const d = new THREE.Mesh(dGeo, dMat); d.position.y = -0.25; g.add(d);
   const lid = new THREE.Group(); lid.add(new THREE.Mesh(lidGeo, wood)); const lr = new THREE.Mesh(new THREE.TorusGeometry(BW * 0.88, 0.025, 6, 28), brass); lr.rotation.x = Math.PI / 2; lid.add(lr);
-  lid.position.y = BH + 0.01; lid.visible = false; g.add(lid); root.add(g); return {g, d, lid}; }
+  lid.position.y = BH + 0.01; lid.visible = false; g.add(lid); root.add(g); if (MACH) { d.visible = false; lid.scale.setScalar(0.0001); } return {g, d, lid}; }
 const SLOTS = []; for (const z of [-30.5, -29.5]) for (const x of [9.85, 10.95, 12.05]) SLOTS.push(V(x, 0.76, z));
 const moving = [];   // barrels on their way: {g, d, lid, phase, t, x, slot}
 
@@ -856,14 +911,14 @@ function vortexMat() { return new THREE.ShaderMaterial({ transparent: true, dept
       #include <colorspace_fragment>
     }`}); }
 const boothVortex = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.08, 2.4, 40, 1, true), vortexMat());
-boothVortex.position.set(BX, 0.6 + 2.4 / 2, BZ - 0.2); boothVortex.renderOrder = 6; root.add(boothVortex);
+const VB = MACH ? 1.15 : 0.6; boothVortex.position.set(BX, VB + (HOOD_Y - VB) / 2, BZ - 0.2); boothVortex.scale.y = (HOOD_Y - VB) / 2.4; boothVortex.renderOrder = 6; root.add(boothVortex);
 const boothVortex2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.05, 2.4, 32, 1, true), vortexMat());
-boothVortex2.position.copy(boothVortex.position); boothVortex2.renderOrder = 6; root.add(boothVortex2);
+boothVortex2.position.copy(boothVortex.position); boothVortex2.scale.y = boothVortex.scale.y; boothVortex2.renderOrder = 6; root.add(boothVortex2);
 const tankVortex = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.95, 1, 40, 1, true), vortexMat()); tankVortex.renderOrder = 5; root.add(tankVortex);
 // ---- state
 const X = {
   level: 0, swirl: 0, active: false, progress: 0, t: 0, dur: 8, onDone: null, drain: 0, barrels: 0, loaded: 0, maxBarrels: 6, fillT: -1, pressT: -1,
-  booth: V(BX, 0, BZ), hood: V(BX, 3.0, BZ), exit: V(BX, 0, BZ + 2.9),
+  booth: V(BX, 0, BZ), hood: V(BX, HOOD_Y, BZ), floor: MACH ? 0.8 : 0.235, exit: V(BX, 0, BZ + 2.9),
 };
 boothLight.position.set(-2.0, 2.6, -28.4); boothLight.distance = 9;
 // screen: READY, or EXTRACTING with a live progress bar
@@ -916,7 +971,7 @@ function updateExtractor(dt, time) {
         if (X.loaded === X.maxBarrels) { SFX.fanfare(); } if (X.loaded === X.maxBarrels) say("That trailer's full, Ron. Six barrels of the good stuff. We gotta get 'em hauled to town before you run any more.", true); } } }
   if (belt) beltTex.offset.x -= dt * 1.2 * 2;
   // the look of it: tank, tubes, glow, gauges, wheel
-  tankMat.uniforms.level.value = X.level; tankMat.uniforms.swirl.value = X.swirl; tankMat.uniforms.time.value = time;
+  tankMat.uniforms.level.value = X.level; ribbonMat.uniforms.time.value = time; ribbonMat.uniforms.level.value = X.level / 0.82 * 0.97; ribbonMat.uniforms.k.value = Math.min(1, X.level * 6); tankMat.uniforms.swirl.value = X.swirl; tankMat.uniforms.time.value = time;
   tubeA.m.uniforms.time.value = tubeB.m.uniforms.time.value = pour.m.uniforms.time.value = time; pour.m.uniforms.head.value = 1.001;
   const busy = Math.max(X.swirl, X.fillT >= 0 ? 0.7 : 0);
   boothLight.intensity = 2 + busy * 12; boothLight.color.setHSL((time * 0.15) % 1, 0.7 * busy + 0.1, 0.75);
@@ -931,14 +986,14 @@ function updateExtractor(dt, time) {
     const tk = X.active ? 0.3 * on : (X.fillT >= 0 ? 0.5 * Math.min(1, X.fillT / 0.6) * (1 - ss(X.fillT, 4.0, 4.5)) : 0);
     tankVortex.visible = tk > 0.01 && h > 0.15; tankVortex.scale.set(1, h, 1); tankVortex.position.set(TX, surf + h / 2, TZ); tankVortex.rotation.y = time * 3;
     tankVortex.material.uniforms.time.value = time; tankVortex.material.uniforms.k.value = tk; tankVortex.material.uniforms.dir.value = X.active ? -1 : 1; }
-  hoodRing.position.y = 2.98 + Math.sin(time * 47) * 0.006 * X.swirl;
+  hoodRing.position.y = HOOD_Y - 0.02 + Math.sin(time * 47) * 0.006 * X.swirl;
   // sparkles from the unicorn up into the hood
   for (let i = 0; i < NP; i++) {
     if (pLife[i] < 0) { if (X.active && Math.random() < dt * 30) { pLife[i] = 0; pSeed[i] = Math.random(); } else { pPos[i * 3 + 1] = -50; continue; } }
     pLife[i] += dt / 1.3; if (pLife[i] > 1) { pLife[i] = -1; continue; }
     const u = pLife[i], s = pSeed[i], a = s * 6.283 + u * 14 + time * 2.5, r = 0.1 + 0.62 * u * (0.8 + 0.4 * ((s * 7.3) % 1));
     pPos[i * 3] = X.booth.x + Math.cos(a) * r;
-    pPos[i * 3 + 1] = 0.75 + (X.hood.y - 0.8) * u;
+    pPos[i * 3 + 1] = X.floor + 0.45 + (X.hood.y - X.floor - 0.5) * u;
     pPos[i * 3 + 2] = X.booth.z - 0.12 + Math.sin(a) * r;
     const c = new THREE.Color().setHSL((s + time * 0.2) % 1, 0.9, 0.7); pCol[i * 3] = c.r; pCol[i * 3 + 1] = c.g; pCol[i * 3 + 2] = c.b; }
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
@@ -1137,7 +1192,7 @@ const look = (u, p) => { u.rotY = lerpAngle(u.rotY, Math.atan2(p.x - u.pos.x, p.
 
 // hard rule after everyone moves: no two bodies overlap. Whoever is busy (in the booth, settled in a stall) holds still; Ron gets nudged less.
 // stand on top of the booth's platform instead of sinking into it
-function boothLift(p) { const d = Math.hypot(p.x - X.booth.x, p.z - X.booth.z); return 0.235 * (1 - THREE.MathUtils.smoothstep(d, 1.25, 1.45)); }
+function boothLift(p) { const d = Math.hypot(p.x - X.booth.x, p.z - X.booth.z); return X.floor * (1 - THREE.MathUtils.smoothstep(d, 1.1, 1.5)); }
 function separate() {
   const pinned = u => u.state === ST.EXTRACT || (u.state === ST.STALLED && u.anim === 'Idle');
   for (let k = 0; k < 2; k++) for (let i = 0; i < unicorns.length; i++) for (let j = i + 1; j < unicorns.length; j++) {
