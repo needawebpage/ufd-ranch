@@ -160,7 +160,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 // ---------------------------------------------------------------- assets
 const BLOB = {};
 if (location.hostname === 'localhost') for (const k in BLOB) delete BLOB[k];
-const BUILD = '202612180026';   // bump on every release so phones never reuse an old model
+const BUILD = '202612180036';   // bump on every release so phones never reuse an old model
 const url = n => BLOB[n] || (n + '?v=' + BUILD);
 const SIZES = {'ranch.glb':7665396,'ron.glb': 929768,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
   'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724,'p_sack.glb':206224};
@@ -1370,6 +1370,22 @@ const inBasement = (x, z) => x > BSM.x0 && x < BSM.x1 && z > STAIR.zTop + 1.2 &&
     const [i, j] = toCell(px, pz); if (i >= 0 && j >= 0 && i < GRID.nw && j < GRID.nh) NAV[j * GRID.nw + i] = 0; }
   HSE.gear = GEAR;
 }
+// The camera can't pass through the house, the basement walls and ceiling, or the ground around the cellar stairs.
+// Each box is [minX, minY, minZ, maxX, maxY, maxZ]; camHit gives how far a ray goes before it hits one.
+const CAM_BOXES = (() => { const { x0, x1, z0, z1, h } = HSE, b = BSM, S = STAIR, D = -6;
+  return [
+    [x0 - 0.3, b.ceil - 0.24, z0 - 0.05, x1 + 0.3, h + 3.2, z1 + 0.3],   // the house, and the basement ceiling with its joists
+    [x0 - 4, D, z0 - 4, b.x0, 0, z1 + 4], [b.x1, D, z0 - 4, x1 + 4, 0, z1 + 4], [x0 - 4, D, b.z1, x1 + 4, 0, z1 + 4],   // ground beyond the basement walls
+    [x0 - 4, D, z0 - 4, S.x0, 0, b.z0], [S.x1, D, z0 - 4, x1 + 4, 0, b.z0], [S.x0 - 0.1, D, z0 - 4, S.x1 + 0.1, 0, S.zTop],   // ground around the stair shaft
+  ]; })();
+function camHit(o, d, maxd) { let best = maxd;
+  for (const bx of CAM_BOXES) { let t0 = 0, t1 = best, ok = true;
+    for (let k = 0; k < 3 && ok; k++) { const oc = k === 0 ? o.x : k === 1 ? o.y : o.z, dc = k === 0 ? d.x : k === 1 ? d.y : d.z, lo = bx[k], hi = bx[k + 3];
+      if (Math.abs(dc) < 1e-6) { if (oc < lo || oc > hi) ok = false; continue; }
+      let ta = (lo - oc) / dc, tb = (hi - oc) / dc; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) ok = false; }
+    if (ok && t0 > 0 && t0 < best) best = t0; }
+  return best; }
+const nearHouse = (x, z) => x > HSE.x0 - 5 && x < HSE.x1 + 5 && z > HSE.z0 - 6 && z < HSE.z1 + 5;
 // ==== HOUSE END
 
 // ---------------------------------------------------------------- characters
@@ -1703,12 +1719,19 @@ function playerUpdate(dt) {
   refillBtn = false;
   // camera: orbit behind Ron's shoulder, pulled in if a wall is in the way
   const pivot = new THREE.Vector3(P.pos.x, gy + 1.55, P.pos.z);
-  const dir = new THREE.Vector3(0, 0, 1).applyEuler(new THREE.Euler(P.pitch, P.yaw, 0, 'YXZ'));
+  // on the open part of the cellar stairs the shaft is narrow, so the camera rises and looks down on Ron
+  const inShaft = gy < -0.05 && P.pos.z < HSE.z0 + 0.1 && P.pos.x > STAIR.x0 - 0.3 && P.pos.x < STAIR.x1 + 0.3;
+  P.lift = (P.lift || 0) + ((inShaft ? 1 : 0) - (P.lift || 0)) * Math.min(1, dt * 4);
+  const pitchEff = THREE.MathUtils.lerp(P.pitch, Math.min(P.pitch, -1.1), P.lift);
+  const dir = new THREE.Vector3(0, 0, 1).applyEuler(new THREE.Euler(pitchEff, P.yaw, 0, 'YXZ'));
   const side = new THREE.Vector3(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(0.35);
   let dist = 3.6;
   for (let d = 0.4; d <= 3.6; d += 0.1) { ray.copy(pivot).addScaledVector(dir, d).add(side); if (ray.y < gy + 2.4 && solidAt(ray.x, ray.z)) { dist = Math.max(0.6, d - 0.3); break; } }
+  if (nearHouse(P.pos.x, P.pos.z)) {   // around the house and cellar: stop the camera at walls, the ceiling and the ground
+    const o = pivot.clone().add(side); dist = Math.min(dist, Math.max(0.35, camHit(o, dir, dist) - 0.22)); }
   camera.position.copy(pivot).addScaledVector(dir, dist).add(side); if (camera.position.y < gy + 0.25) camera.position.y = gy + 0.25;
-  if (inBasement(P.pos.x, P.pos.z) && camera.position.y > BSM.ceil - 0.15) camera.position.y = BSM.ceil - 0.15;   // stay under the basement ceiling
+  if (groundY(P.pos.x, P.pos.z) < -0.05 || inBasement(P.pos.x, P.pos.z)) { const lim = (camera.position.x > HSE.x0 && camera.position.x < HSE.x1 && camera.position.z > HSE.z0 - 0.05 && camera.position.z < HSE.z1) ? BSM.ceil - 0.3 : 9;
+    if (camera.position.y > lim) camera.position.y = lim; }
   camera.lookAt(pivot.clone().add(side).addScaledVector(dir, -1));
   // the sun's shadow box follows Ron
   sun.target.position.set(P.pos.x, 0, P.pos.z - 2); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, -40);
