@@ -23,6 +23,9 @@ html.play{background:#b9d6ec}
 html,body{margin:0;height:100%;overflow:hidden;font:16px/1.35 Fredoka,system-ui,sans-serif;color:var(--ink);
   touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 canvas{display:block;touch-action:none}
+canvas{position:fixed;top:0;left:0;z-index:0}
+body>*:not(canvas):not(#vig):not(#start):not(#helpBox){z-index:2}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(45,15,35,.32) 100%)}
 /* iPhone Safari: let the page scroll a little so a swipe up makes Safari tuck its address bar away; the game itself stays pinned */
 html.iosweb,html.iosweb body{height:auto;overflow-x:hidden;overflow-y:auto}
 html.iosweb body{min-height:calc(100lvh + 140px)}
@@ -86,6 +89,7 @@ button{font-family:inherit}
 </style>
 </head>
 <body>
+<div id="vig"></div>
 <script>
 // iPhone/iPad Safari (not opened from the Home Screen icon)
 if (/iP(hone|od|ad)/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) {
@@ -150,13 +154,18 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // ---------------------------------------------------------------- assets
 const BLOB = {};
-const BUILD = '202612172053';   // bump on every release so phones never reuse an old model
+const BUILD = '202612172106';   // bump on every release so phones never reuse an old model
 const url = n => BLOB[n] || (n + '?v=' + BUILD);
-const SIZES = {'p_m_booth.glb':498236,'p_m_tankbase.glb':370580,'p_m_dome.glb':377392,'p_m_console.glb':461492,'p_m_hopper.glb':432484,'p_m_press.glb':428960,'p_m_panel.glb':471660,'p_m_barrel.glb':417128,'ranch.glb':7665396,'ron.glb': 930448,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
+const SIZES = {'ranch.glb':7665396,'ron.glb': 929768,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
   'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724,'p_sack.glb':206224};
 const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -272,9 +281,9 @@ const texLoad = f => new Promise(res => new THREE.TextureLoader().load(url(f), t
 const [[ranchG, ronG, uniG, billyG, troughG, fenceG, collide, nav, screenReady, screenRun], propList] = await Promise.all([Promise.all([
   load('ranch.glb'), load('ron.glb'), load('unicorn_dusty.glb'), load('billy.glb'), load('trough_long.glb'), load('fence_game.glb'),
   readPng(url('collide.png')), readPng(url('nav.png')), texLoad('decal_screen.png'), texLoad('screen_extracting.png')
-]), Promise.all(['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack', 'm_booth', 'm_tankbase', 'm_dome', 'm_console', 'm_hopper', 'm_press', 'm_panel', 'm_barrel'].map(n => load('p_' + n + '.glb')))]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
+]), Promise.all(['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack'].map(n => load('p_' + n + '.glb')))]).catch(e => { $('pct').textContent = 'Could not load the ranch: ' + e.message; throw e; });
 SOLID = collide; NAV = nav;
-const PROP_NAMES = ['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack', 'm_booth', 'm_tankbase', 'm_dome', 'm_console', 'm_hopper', 'm_press', 'm_panel', 'm_barrel'];
+const PROP_NAMES = ['toolrack', 'crates', 'sacks', 'saddle', 'jugpallet', 'bottling', 'wheelbarrow', 'barrelpallet', 'buckets', 'haybales', 'sack'];
 const propG = Object.fromEntries(PROP_NAMES.map((n, i) => [n, propList[i]]));
 
 // ---------------------------------------------------------------- the barn
@@ -477,7 +486,7 @@ const dot = (() => { const c = document.createElement('canvas'); c.width = c.hei
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const MACH = !!(propG.m_booth && propG.m_tankbase && propG.m_dome);   // the detailed machine parts
+const MACH = false;   // the hand-built toy machine (the AI-modelled parts are switched off)
 
 // ---- clear out the old back room and the yard behind it
 { const sign = ranch.getObjectByName('EXTRACTOR_sign');
@@ -501,15 +510,19 @@ const byMat = n => { let m = null; ranch.traverse(o => { if (!m && o.isMesh && o
 const mPink = byMat('PaintedPlanksPink'), mShingle = byMat('BlueShingles'), mTrim = byMat('TrimWhiteWood'), mBlue = byMat('StallPlanksBlue'),
   mFloor = byMat('AisleFloor'), mWood = byMat('StallWood'), mBeam = byMat('Beams');
 const std = (c, r, m = 0, e) => new THREE.MeshStandardMaterial({color: c, roughness: r, metalness: m, ...(e ? {emissive: e[0], emissiveIntensity: e[1]} : {})});
-const brass = std(0xe8b65e, 0.28, 1), copper = std(0xdc8c5e, 0.3, 1), pinkP = std(0xf7a6c9, 0.5, 0.05), pinkD = std(0xe484b2, 0.55, 0.05),
+// candy-toy palette: glossy pink and cream plastic, chunky polished gold
+const phys = (c, r, cc = 0.7) => new THREE.MeshPhysicalMaterial({color: c, roughness: r, metalness: 0, clearcoat: cc, clearcoatRoughness: 0.2});
+const brass = new THREE.MeshStandardMaterial({color: 0xffc35a, roughness: 0.2, metalness: 0.9}), copper = brass,
+  pinkP = phys(0xff9dc6, 0.35), pinkD = phys(0xf479b1, 0.38), cream = phys(0xf3dcc8, 0.55, 0.3),
   iron = std(0x57505e, 0.55, 0.6), rubber = std(0x2e2a31, 0.85), wood = std(0x9b6b45, 0.75), yellow = std(0xffd04a, 0.4, 0.2),
   lampGlass = std(0xfff0d0, 0.3, 0, [0xffcf86, 2.4]), winGlass = std(0xd6ecff, 0.2, 0, [0xbfe3ff, 0.8]), portGlass = std(0xffe6c0, 0.3, 0, [0xffb86e, 1.4]),
   btnR = std(0xff6b8f, 0.4, 0, [0xff4f7a, 1.2]), btnG = std(0x9dffb4, 0.4, 0, [0x5cff8a, 1.0]), btnB = std(0x8fd8ff, 0.4, 0, [0x52c4ff, 1.0]);
 const pinkIn = pinkP.clone(); pinkIn.side = THREE.DoubleSide;
+const wallPink = mPink.clone(); wallPink.color.set(0xe6d3da); const hallFloor = mFloor.clone(); hallFloor.color.set(0xeadfd6);   // calmer walls so the machine stands out
 
 // geometry with UVs in metres (so the barn's tiling textures line up the way they do on the barn)
 function box(w, h, d, s = 1, o = [0, 0, 0]) {
-  const g = new THREE.BoxGeometry(w, h, d), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  const g = new RoundedBoxGeometry(w, h, d, 2, Math.min(0.05, Math.min(w, h, d) * 0.25)), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { const x = (p.getX(i) + o[0]) * s, y = (p.getY(i) + o[1]) * s, z = (p.getZ(i) + o[2]) * s;
     if (Math.abs(n.getX(i)) > 0.5) uv.setXY(i, z, y); else if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, x, z); else uv.setXY(i, x, y); }
   return g; }
@@ -528,14 +541,14 @@ const root = new THREE.Group(); scene.add(root);
 
 // ---- the hall: x -7..7, z -23.6..-34, 6.2 m to the eaves, 9.2 m to the ridge
 const HW = 7, ZF = -23.6, ZB = -34.0, EAVE = 6.2, RIDGE = 9.2, T = 0.16;
-wbox(-HW - T / 2, 0, ZB, -HW + T / 2, EAVE, ZF, mPink);                                   // west wall
-wbox(HW - T / 2, 0, ZB, HW + T / 2, EAVE, -30.8, mPink);                                   // east wall, with the hatch to the dock
-wbox(HW - T / 2, 0, -29.2, HW + T / 2, EAVE, ZF, mPink);
-wbox(HW - T / 2, 1.95, -30.8, HW + T / 2, EAVE, -29.2, mPink);
+wbox(-HW - T / 2, 0, ZB, -HW + T / 2, EAVE, ZF, wallPink);                                   // west wall
+wbox(HW - T / 2, 0, ZB, HW + T / 2, EAVE, -30.8, wallPink);                                   // east wall, with the hatch to the dock
+wbox(HW - T / 2, 0, -29.2, HW + T / 2, EAVE, ZF, wallPink);
+wbox(HW - T / 2, 1.95, -30.8, HW + T / 2, EAVE, -29.2, wallPink);
 const gable = pts => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return new THREE.ExtrudeGeometry(s, {depth: T, bevelEnabled: false}); };
-put(gable([[-HW, 0], [HW, 0], [HW, EAVE], [0, RIDGE], [-HW, EAVE]]), mPink, 0, 0, ZB - T);   // back wall
+put(gable([[-HW, 0], [HW, 0], [HW, EAVE], [0, RIDGE], [-HW, EAVE]]), wallPink, 0, 0, ZB - T);   // back wall
 // front wall: open where the old back room meets it, cut to the old roof's gambrel profile
-put(gable([[-HW, 0], [-5, 0], [-5, 4.3], [-3.2, 6.05], [0, 7.25], [3.2, 6.05], [5, 4.3], [5, 0], [HW, 0], [HW, EAVE], [0, RIDGE], [-HW, EAVE]]), mPink, 0, 0, ZF - T / 2);
+put(gable([[-HW, 0], [-5, 0], [-5, 4.3], [-3.2, 6.05], [0, 7.25], [3.2, 6.05], [5, 4.3], [5, 0], [HW, 0], [HW, EAVE], [0, RIDGE], [-HW, EAVE]]), wallPink, 0, 0, ZF - T / 2);
 // roof: shingles outside, boards inside
 { const ax = HW + 0.45, ay = EAVE - 0.12, L = Math.hypot(ax, RIDGE + 0.12 - ay) + 0.12, a = Math.atan2(RIDGE + 0.12 - ay, ax), D = ZF - ZB + 0.9, zc = (ZF + ZB) / 2;
   for (const sd of [-1, 1]) { const cx = sd * ax / 2, cy = (ay + RIDGE + 0.12) / 2, nx = -Math.sin(a) * sd, ny = Math.cos(a);
@@ -547,7 +560,7 @@ put(gable([[-HW, 0], [-5, 0], [-5, 4.3], [-3.2, 6.05], [0, 7.25], [3.2, 6.05], [
 for (const x of [-HW, HW]) for (const z of [ZF, ZB]) wbox(x - 0.13, 0, z - 0.13, x + 0.13, EAVE, z + 0.13, mTrim);
 wbox(-HW - 0.12, 0, ZB, -HW - 0.08, 0.35, ZF, mBlue); wbox(HW + 0.08, 0, ZB, HW + 0.12, 0.35, -30.8, mBlue); wbox(HW + 0.08, 0, -29.2, HW + 0.12, 0.35, ZF, mBlue);
 wbox(-HW, 0, ZB - T - 0.04, HW, 0.35, ZB - T, mBlue);
-wbox(-HW, -0.03, ZB, HW, 0.045, ZF + 0.05, mFloor, 0.575);
+wbox(-HW, -0.03, ZB, HW, 0.045, ZF + 0.05, hallFloor, 0.575);
 for (const z of [-25.4, -29.25, -33.2]) { wbox(-HW, 5.9, z - 0.1, HW, 6.12, z + 0.1, mBeam); wbox(-0.1, 6.12, z - 0.1, 0.1, RIDGE, z + 0.1, mBeam);
   for (const sd of [-1, 1]) rod(V(sd * 0.1, 8.4, z), V(sd * 3.6, 6.1, z), 0.08, mBeam, 6); }
 // windows: two on the west wall, one on the east
@@ -571,22 +584,24 @@ rod(V(-6.82, 0.05, -29.6), V(-6.82, 5.45, -29.6), 0.07, copper); ring(0.2, 0.03,
 
 // ---- the booth: a round pink stall with a brass rail, a glowing hood above
 const BX = -4.3, BZ = -28.2;
-cyl(1.38, 0.22, pinkP, BX, 0.11, BZ, 0, 0, 0, 48); cyl(1.22, 0.02, pinkD, BX, 0.23, BZ, 0, 0, 0, 48); ring(1.38, 0.05, brass, BX, 0.22, BZ);
-const railA = [50, 310].map(d => THREE.MathUtils.degToRad(d));
-for (let d = 50; d <= 310; d += 52) { const a = THREE.MathUtils.degToRad(d), x = BX + 1.28 * Math.sin(a), z = BZ + 1.28 * Math.cos(a);
-  cyl(0.04, 0.85, brass, x, 0.65, z, 0, 0, 0, 10); put(new THREE.SphereGeometry(0.07, 12, 8), brass, x, 1.1, z); }
-{ const pts = []; for (let k = 0; k <= 40; k++) { const a = railA[0] + (railA[1] - railA[0]) * k / 40; pts.push(V(BX + 1.28 * Math.sin(a), 1.02, BZ + 1.28 * Math.cos(a))); }
-  put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.035, 8), brass); }
-wbox(BX - 0.2, 0, BZ - 1.75, BX + 0.2, 3.55, BZ - 1.4, pinkD);   // the pillar the hood hangs from
-for (const y of [0.4, 1.8, 3.3]) wbox(BX - 0.23, y, BZ - 1.78, BX + 0.23, y + 0.08, BZ - 1.37, brass);
-wbox(BX - 0.1, 3.35, BZ - 1.6, BX + 0.1, 3.5, BZ - 0.3, brass);
-put(new THREE.SphereGeometry(1.15, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2), pinkIn, BX, 3.0, BZ, 0, 0, 0, [1, 0.62, 1]);
-ring(1.15, 0.07, brass, BX, 3.0, BZ); cyl(0.3, 0.45, brass, BX, 3.85, BZ, 0, 0, 0, 20);
-for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; put(new THREE.SphereGeometry(0.045, 8, 6), brass, BX + 1.15 * Math.sin(a), 3.08, BZ + 1.15 * Math.cos(a)); }
+const lathe = (pts, mat, x, y, z, seg = 56) => put(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg), mat, x, y, z);
+lathe([[0, 0], [1.3, 0], [1.4, 0.05], [1.43, 0.18], [1.39, 0.31], [1.3, 0.35], [0, 0.35]], pinkP, BX, 0, BZ, 64);
+cyl(1.24, 0.03, cream, BX, 0.355, BZ, 0, 0, 0, 64); ring(1.36, 0.075, brass, BX, 0.34, BZ); ring(1.43, 0.06, brass, BX, 0.06, BZ);
+const railA = [60, 300].map(d => THREE.MathUtils.degToRad(d));
+for (let d = 60; d <= 300; d += 60) { const a = THREE.MathUtils.degToRad(d), x = BX + 1.24 * Math.sin(a), z = BZ + 1.24 * Math.cos(a);
+  cyl(0.065, 0.85, brass, x, 0.78, z, 0, 0, 0, 16); put(new THREE.SphereGeometry(0.13, 20, 14), brass, x, 1.27, z); cyl(0.1, 0.08, brass, x, 0.4, z, 0, 0, 0, 16); }
+{ const pts = []; for (let k = 0; k <= 40; k++) { const a = railA[0] + (railA[1] - railA[0]) * k / 40; pts.push(V(BX + 1.24 * Math.sin(a), 1.12, BZ + 1.24 * Math.cos(a))); }
+  put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.06, 12), brass); }
+wbox(BX - 0.27, 0, BZ - 1.87, BX + 0.27, 3.6, BZ - 1.33, pinkD);   // the column the hood hangs from
+for (const y of [0.45, 1.9, 3.25]) wbox(BX - 0.31, y, BZ - 1.91, BX + 0.31, y + 0.14, BZ - 1.29, cream);
+put(new THREE.SphereGeometry(0.22, 24, 16), brass, BX, 3.8, BZ - 1.6);
+put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(BX, 3.45, BZ - 1.6), V(BX, 4.0, BZ - 1.2), V(BX, 4.1, BZ - 0.5), V(BX, 3.95, BZ)]), 32, 0.09, 12), brass);
+lathe([[0.16, 0.95], [0.4, 0.9], [0.75, 0.72], [1.02, 0.44], [1.2, 0.15], [1.27, 0.0], [1.14, 0.0], [1.0, 0.12], [0.6, 0.5], [0.15, 0.62]], pinkIn, BX, 3.0, BZ, 64);
+ring(1.22, 0.08, cream, BX, 3.13, BZ); ring(1.28, 0.09, brass, BX, 3.0, BZ); cyl(0.26, 0.3, brass, BX, 4.02, BZ, 0, 0, 0, 24);
 const hoodGlowMat = std(0xffc8ef, 0.3, 0, [0xff9ae0, 1.0]);
-const hoodRing = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.06, 10, 48), hoodGlowMat); hoodRing.rotation.x = Math.PI / 2; hoodRing.position.set(BX, 2.98, BZ); root.add(hoodRing);
+const hoodRing = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.07, 12, 64), hoodGlowMat); hoodRing.rotation.x = Math.PI / 2; hoodRing.position.set(BX, 2.98, BZ); root.add(hoodRing);
 // a horseshoe on the front of the platform
-{ const hs = new THREE.TorusGeometry(0.16, 0.035, 8, 24, Math.PI * 1.5); put(hs, brass, BX, 0.13, BZ + 1.4, 0, 0, Math.PI * 0.75); }
+{ const hs = new THREE.TorusGeometry(0.17, 0.05, 10, 24, Math.PI * 1.5); put(hs, brass, BX, 0.18, BZ + 1.44, 0, 0, Math.PI * 0.75); }
 
 // ---- the control console beside the booth: screen, two gauges, a big brass wheel
 const CX = -2.7, CZ = -28.5;
@@ -613,34 +628,28 @@ const needles = [];
 function gauge(x, y, z, r, ry = 0) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; root.add(g);
   const f = new THREE.Mesh(new THREE.CircleGeometry(r, 32), gaugeFace); f.position.z = 0.01; g.add(f);
-  const b = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.12, 8, 32), brass); b.position.z = 0.015; g.add(b);
+  const b = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.2, 12, 40), brass); b.position.z = 0.015; g.add(b);
   const back = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.06, 24), brass); back.rotation.x = Math.PI / 2; back.position.z = -0.02; g.add(back);
   const n = new THREE.Mesh(new THREE.BoxGeometry(r * 0.08, r * 0.8, 0.01).translate(0, r * 0.32, 0), std(0xd8344f, 0.5)); n.position.z = 0.03; g.add(n);
   needles.push({n, seed: needles.length * 1.7}); }
 gauge(CX - 0.22, 2.0, CZ - 0.21, 0.17); gauge(CX + 0.22, 2.0, CZ - 0.21, 0.17);
 const wheel = new THREE.Group(); wheel.position.set(CX + 0.5, 0.95, CZ); wheel.rotation.y = Math.PI / 2; root.add(wheel);
-wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 32), brass));
-for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), brass); s.rotation.z = k * Math.PI / 4; wheel.add(s); }
-for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, kn = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), brass); kn.position.set(Math.cos(a) * 0.33, Math.sin(a) * 0.33, 0); wheel.add(kn); }
+wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.055, 12, 40), brass));
+for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 10), brass); s.rotation.z = k * Math.PI / 4; wheel.add(s); }
+for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, kn = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), brass); kn.position.set(Math.cos(a) * 0.33, Math.sin(a) * 0.33, 0); wheel.add(kn); }
 rod(V(CX + 0.42, 0.95, CZ), V(CX + 0.5, 0.95, CZ), 0.04, brass);
 
 // ---- the big tank: pink pedestal with glowing portholes, a two-story glass column, a pink-and-copper dome
 const TX = -0.8, TZ = -31.2, TR = 1.4, TY0 = MACH ? 1.62 : 1.1, TH = MACH ? 3.68 : 4.2;
-cyl(1.75, 1.1, pinkP, TX, 0.55, TZ, 0, 0, 0, 48); ring(1.76, 0.07, brass, TX, 1.1, TZ); ring(1.77, 0.06, brass, TX, 0.07, TZ);
-for (let k = -3; k <= 3; k++) { const a = k * 0.32, x = TX + 1.76 * Math.sin(a), z = TZ + 1.76 * Math.cos(a);
-  put(new THREE.CircleGeometry(0.15, 20), portGlass, x, 0.6, z, 0, a, 0); ring(0.16, 0.035, brass, x, 0.6, z, 0, a, 0); }
-for (const y of [TY0 + 0.04, TY0 + TH / 2, TY0 + TH - 0.02]) ring(TR + 0.05, 0.075, brass, TX, y, TZ);
-for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2;
-  put(box(0.08, TH, 0.08), brass, TX + (TR + 0.05) * Math.sin(a), TY0 + TH / 2, TZ + (TR + 0.05) * Math.cos(a)); }
-put(new THREE.SphereGeometry(TR + 0.1, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), pinkP, TX, TY0 + TH, TZ, 0, 0, 0, [1, 0.55, 1]);
-ring(TR + 0.1, 0.08, brass, TX, TY0 + TH, TZ);
-put(new THREE.SphereGeometry(0.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), copper, TX, TY0 + TH + 0.72, TZ, 0, 0, 0, [1, 0.7, 1]);
-cyl(0.1, 0.55, brass, TX, TY0 + TH + 1.3, TZ, 0, 0, 0, 12); put(new THREE.SphereGeometry(0.13, 12, 8), brass, TX, TY0 + TH + 1.6, TZ);
-// rivets round the bands
-{ const rv = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), brass, 3 * 40 + 48); let k = 0; const m4 = new THREE.Matrix4();
-  for (const y of [TY0 + 0.04, TY0 + TH / 2, TY0 + TH - 0.02]) for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; m4.makeTranslation(TX + (TR + 0.12) * Math.sin(a), y, TZ + (TR + 0.12) * Math.cos(a)); rv.setMatrixAt(k++, m4); }
-  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; m4.makeTranslation(TX + 1.8 * Math.sin(a), 1.1, TZ + 1.8 * Math.cos(a)); rv.setMatrixAt(k++, m4); }
-  root.add(rv); }
+lathe([[0, 0], [1.72, 0], [1.83, 0.08], [1.86, 0.25], [1.86, 0.88], [1.8, 1.03], [1.66, 1.1], [0, 1.1]], pinkP, TX, 0, TZ, 72);
+lathe([[1.87, 0.36], [1.92, 0.42], [1.92, 0.76], [1.87, 0.82]], cream, TX, 0, TZ, 72);
+ring(1.87, 0.1, brass, TX, 0.12, TZ); ring(1.82, 0.1, brass, TX, 1.02, TZ);
+for (let k = -3; k <= 3; k++) { const a = k * 0.36, x = TX + 1.93 * Math.sin(a), z = TZ + 1.93 * Math.cos(a);
+  put(new THREE.CircleGeometry(0.19, 28), portGlass, x, 0.59, z, 0, a, 0); ring(0.2, 0.06, brass, x, 0.59, z, 0, a, 0); }
+for (const y of [TY0 + 0.04, TY0 + TH / 2, TY0 + TH - 0.02]) ring(TR + 0.07, 0.11, brass, TX, y, TZ);
+lathe([[TR + 0.14, 0], [TR + 0.2, 0.1], [1.56, 0.42], [1.3, 0.82], [0.8, 1.12], [0.38, 1.32], [0.14, 1.48], [0, 1.52]], pinkP, TX, TY0 + TH, TZ, 72);
+ring(1.58, 0.09, cream, TX, TY0 + TH + 0.38, TZ); ring(TR + 0.16, 0.12, brass, TX, TY0 + TH + 0.02, TZ);
+put(new THREE.SphereGeometry(0.2, 24, 16), brass, TX, TY0 + TH + 1.66, TZ); cyl(0.07, 0.2, brass, TX, TY0 + TH + 1.5, TZ, 0, 0, 0, 12);
 const tankMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, uniforms: {level: {value: 0}, swirl: {value: 0}, time: {value: 0}, halfH: {value: TH / 2}, back: {value: 0}},
   vertexShader: `varying vec3 lp; varying vec3 vN, vV; void main(){ lp = position; vec4 mv = modelViewMatrix * vec4(position,1.0);
@@ -738,7 +747,7 @@ const HXp = 2.9, HZ = -30.0;
 put(new THREE.SphereGeometry(0.64, 32, 16), pinkP, HXp, 2.82, HZ, 0, 0, 0, [1, 0.72, 1]); ring(0.64, 0.06, brass, HXp, 2.82, HZ);
 cyl(0.22, 0.2, copper, HXp, 3.35, HZ, 0, 0, 0, 16);
 wbox(HXp - 0.85, 2.28, HZ - 0.16, HXp + 0.85, 2.45, HZ + 0.16, copper);
-for (const dx of [-0.6, 0, 0.6]) { cyl(0.075, 0.3, brass, HXp + dx, 2.12, HZ, 0, 0, 0, 12); put(new THREE.ConeGeometry(0.075, 0.12, 12).rotateX(Math.PI), brass, HXp + dx, 1.91, HZ); }
+for (const dx of [-0.6, 0, 0.6]) { cyl(0.11, 0.26, brass, HXp + dx, 2.14, HZ, 0, 0, 0, 20); put(new THREE.SphereGeometry(0.11, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), brass, HXp + dx, 2.01, HZ); ring(0.13, 0.03, cream, HXp + dx, 2.2, HZ); }
 for (const dx of [-1.0, 1.0]) { wbox(HXp + dx - 0.09, 0, HZ - 0.85, HXp + dx + 0.09, 2.7, HZ - 0.67, pinkD); }
 wbox(HXp - 1.1, 2.55, HZ - 0.86, HXp + 1.1, 2.7, HZ - 0.66, brass); rod(V(HXp, 2.62, HZ - 0.7), V(HXp, 2.62, HZ - 0.1), 0.05, brass);
 const pour = (() => { const m = tubeMat(); m.uniforms.len.value = 0.4;
@@ -847,6 +856,14 @@ if (MACH) {
   solidify(HXp, HZ, 2.1, 2.9, 0); solidify(PX, CZ0, 0.9, 2.2, 0);
 }
 
+// ---- soft shadows where things meet the floor (the hall has no sun inside)
+{ const sm = new THREE.MeshBasicMaterial({color: 0x2a0f1e, map: dot, transparent: true, opacity: 0.42, depthWrite: false});
+  for (const [x, z, r] of [[BX, BZ, 3.4], [BX, BZ - 1.6, 1.2], [CX, CZ, 1.6], [TX, TZ, 4.6], [HXp, HZ, 2.6], [PX, CZ0, 2.2], [(CXA + CXB) / 2, CZ0, 0]]) {
+    if (!r) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(r, r).rotateX(-Math.PI / 2), sm); m.position.set(x, 0.051, z); m.renderOrder = -1; root.add(m); }
+  const cm = new THREE.Mesh(new THREE.PlaneGeometry(CXB - CXA + 0.6, 2.0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x2a0f1e, transparent: true, opacity: 0.18, depthWrite: false}));
+  cm.position.set((CXA + CXB) / 2, 0.052, CZ0); root.add(cm); }
+solidify(BX, BZ, 2.7, 2.7, 0);
+
 // ---- merge all the still parts: one mesh per material keeps the phone happy
 { const groups = new Map();
   for (const m of STATIC) { let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix);
@@ -873,15 +890,24 @@ const bSrc = ranch.getObjectByName('XROOM_barrel0_mesh'), dSrc = ranch.getObject
 const bGeo = toFloat(bSrc), dGeo = toFloat(dSrc); bGeo.computeBoundingBox();
 { const bb = bGeo.boundingBox, c = bb.getCenter(new THREE.Vector3()), s = 0.8 / (bb.max.y - bb.min.y);
   for (const g of [bGeo, dGeo]) { g.translate(-c.x, -bb.min.y, -c.z); g.scale(s, s, s); } bGeo.computeBoundingBox(); }
-const BW = (bGeo.boundingBox.max.x - bGeo.boundingBox.min.x) / 2, BH = MACH ? 0.72 : bGeo.boundingBox.max.y;
+const BW = 0.3, BH = 0.8;
 const dMat = dSrc.material.clone(); dMat.emissive = new THREE.Color(0xffffff); dMat.emissiveMap = dMat.map; if (!dMat.map) dMat.emissive = dMat.color.clone(); dMat.emissiveIntensity = 0.5;
 const lidGeo = new THREE.CylinderGeometry(BW * 0.88, BW * 0.88, 0.05, 28);
+const toyBarrelGeo = new THREE.LatheGeometry([[0, 0], [0.29, 0], [0.33, 0.12], [0.36, 0.4], [0.33, 0.68], [0.29, 0.8], [0.27, 0.8], [0.27, 0.74], [0, 0.74]].map(([r, h]) => new THREE.Vector2(r, h)), 32);
+const staveTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#d4945c' : '#c88650'; g.fillRect(i * 16, 0, 16, 64); g.fillStyle = 'rgba(90,50,25,.5)'; g.fillRect(i * 16, 0, 1.5, 64); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; })();
+const toyWood = new THREE.MeshPhysicalMaterial({map: staveTex, roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.3});
+const dustTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  for (let i = 0; i < 400; i++) { g.fillStyle = `hsl(${Math.random() * 360},90%,${65 + Math.random() * 20}%)`; g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 5, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const toyDust = new THREE.MeshStandardMaterial({map: dustTex, emissive: 0xffffff, emissiveMap: dustTex, emissiveIntensity: 0.7, roughness: 0.6});
 function makeBarrel() { const g = new THREE.Group();
-  if (MACH && propG.m_barrel) { const b = propG.m_barrel.scene.clone(true); b.traverse(m => { if (m.isMesh) m.castShadow = true; }); g.add(b); }
-  else { const b = new THREE.Mesh(bGeo, bSrc.material); b.castShadow = true; g.add(b); }
-  const d = new THREE.Mesh(dGeo, dMat); d.position.y = -0.25; g.add(d);
-  const lid = new THREE.Group(); lid.add(new THREE.Mesh(lidGeo, wood)); const lr = new THREE.Mesh(new THREE.TorusGeometry(BW * 0.88, 0.025, 6, 28), brass); lr.rotation.x = Math.PI / 2; lid.add(lr);
-  lid.position.y = BH + 0.01; lid.visible = false; g.add(lid); root.add(g); if (MACH) { d.visible = false; lid.scale.setScalar(0.0001); } return {g, d, lid}; }
+  const b = new THREE.Mesh(toyBarrelGeo, toyWood); b.castShadow = true; g.add(b);
+  for (const y of [0.16, 0.64]) { const hp = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 8, 32), brass); hp.rotation.x = Math.PI / 2; hp.position.y = y; g.add(hp); }
+  const d = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toyDust); d.scale.y = 0.45; d.position.y = 0.5; g.add(d);
+  const lid = new THREE.Group(); lid.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 28), toyWood)); const lr = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 28), brass); lr.rotation.x = Math.PI / 2; lid.add(lr);
+  lid.position.y = 0.82; lid.visible = false; g.add(lid); root.add(g); return {g, d, lid}; }
 const SLOTS = []; for (const z of [-30.5, -29.5]) for (const x of [9.85, 10.95, 12.05]) SLOTS.push(V(x, 0.76, z));
 const moving = [];   // barrels on their way: {g, d, lid, phase, t, x, slot}
 
@@ -918,7 +944,7 @@ const tankVortex = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.95, 1, 40, 
 // ---- state
 const X = {
   level: 0, swirl: 0, active: false, progress: 0, t: 0, dur: 8, onDone: null, drain: 0, barrels: 0, loaded: 0, maxBarrels: 6, fillT: -1, pressT: -1,
-  booth: V(BX, 0, BZ), hood: V(BX, HOOD_Y, BZ), floor: MACH ? 0.8 : 0.235, exit: V(BX, 0, BZ + 2.9),
+  booth: V(BX, 0, BZ), hood: V(BX, HOOD_Y, BZ), floor: MACH ? 0.8 : 0.37, exit: V(BX, 0, BZ + 2.9),
 };
 boothLight.position.set(-2.0, 2.6, -28.4); boothLight.distance = 9;
 // screen: READY, or EXTRACTING with a live progress bar
@@ -958,7 +984,7 @@ function updateExtractor(dt, time) {
     const roll = (to, v = 1.2) => { b.x = Math.min(to, b.x + v * dt); belt = true; b.g.position.x = b.x; return b.x >= to; };
     if (b.phase === 'arrive') { if (roll(HXp)) { b.phase = 'fill'; X.fillT = 0; SFX.pour(true); tubeB.on = true; tubeB.head = 0; tubeB.tail = 0; } }
     else if (b.phase === 'fill') { X.fillT += dt; const f = ss(X.fillT, 0.8, 4.3);
-      X.level = 0.82 * (1 - f); b.d.position.y = -0.25 + 0.25 * f; pour.mesh.visible = X.fillT > 0.8 && X.fillT < 4.4;
+      X.level = 0.82 * (1 - f); b.d.position.y = 0.5 + 0.24 * f; pour.mesh.visible = X.fillT > 0.8 && X.fillT < 4.4;
       if (X.fillT >= 4.0 && tubeB.on) tubeB.on = false;
       if (X.fillT >= 4.6) { b.phase = 'toPress'; X.fillT = -1; X.drain = 0; pour.mesh.visible = false; SFX.pour(false); } }
     else if (b.phase === 'toPress') { if (roll(PX)) { b.phase = 'press'; b.t = 0; } }
@@ -1369,21 +1395,33 @@ function simStep(dt, time) {
   if (P.shaking) $('hint').textContent = 'Shaking the jellybean bag…';
 }
 let birdT = 4, helpOpen = false; let started = false; const clock = new THREE.Clock(); let checkT = 0, hudT = 0, frames = 0, fpsT = 0, slow = 0;
+// soft round shadows under Ron and the unicorns (indoors the sun can't reach them)
+const blobMat = new THREE.MeshBasicMaterial({color: 0x2a0f1e, map: dot, transparent: true, opacity: 0.38, depthWrite: false});
+const blobOf = r => { const m = new THREE.Mesh(new THREE.PlaneGeometry(r, r).rotateX(-Math.PI / 2), blobMat); m.renderOrder = -1; scene.add(m); return m; };
+const ronBlob = blobOf(0.9); for (const u of unicorns) u.blob = blobOf(u.kind === 'billy' ? 0.8 : 1.5 * u.scale + 0.3);
+function placeBlobs() { ronBlob.position.set(P.pos.x, 0.045, P.pos.z); for (const u of unicorns) u.blob.position.set(u.pos.x, boothLift(u.pos) + 0.045, u.pos.z); }
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, {type: THREE.HalfFloatType, samples: 4}));
+composer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.5));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.4, 0.97); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+let useBloom = true;
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05); const time = clock.elapsedTime;
   if (started) {
     if (!window.__paused && !helpOpen) simStep(dt, time);
     // if the phone struggles, drop the resolution a notch
     frames++; fpsT += dt; if (fpsT > 3) { const fps = frames / fpsT; frames = 0; fpsT = 0;
-      if (fps < 24 && renderer.getPixelRatio() > 0.75) { renderer.setPixelRatio(Math.max(0.75, renderer.getPixelRatio() - 0.25)); renderer.setSize(innerWidth, innerHeight); } }
+      if (fps < 32 && useBloom && !window.__keepBloom) useBloom = false;
+      else if (fps < 24 && renderer.getPixelRatio() > 0.75) { renderer.setPixelRatio(Math.max(0.75, renderer.getPixelRatio() - 0.25)); renderer.setSize(innerWidth, innerHeight); } }
   } else { camera.position.set(-7.2 + Math.sin(time * 0.15) * 2, 2.2, 12); camera.lookAt(0, 2.6, -3); updateExtractor(dt, time); }
   ron.mixer.update(dt); updateBag(clock.elapsedTime); for (const u of unicorns) { u.mixer.update(dt); eatPose(u, clock.elapsedTime); if (!started) { u.root.position.copy(u.pos); u.root.rotation.y = u.rotY; } }
   const pulse = 1.5 + Math.sin(time * 3) * 0.5; glowSigns.forEach(m => m.emissiveIntensity = pulse);
-  renderer.render(scene, camera); eatUndo();
+  placeBlobs(); if (useBloom) composer.render(); else renderer.render(scene, camera); eatUndo();
 }
 renderer.setAnimationLoop(tick);
 let rotT = 0; function showRot(on) { clearTimeout(rotT); $('rot').classList.toggle('hide', !on); if (on) rotT = setTimeout(() => $('rot').classList.add('hide'), 5000); }
-addEventListener('resize', () => { fitFov(); renderer.setSize(innerWidth, innerHeight); showRot(TOUCH && innerWidth < innerHeight && started); });
+addEventListener('resize', () => { fitFov(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); showRot(TOUCH && innerWidth < innerHeight && started); });
 
 // ---------------------------------------------------------------- start
 const go = $('go'); go.disabled = false; go.textContent = 'PLAY'; $('pct').textContent = 'Ready'; $('bar').firstElementChild.style.width = '100%';
