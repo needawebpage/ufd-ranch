@@ -163,7 +163,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // ---------------------------------------------------------------- assets
 const BLOB = {};
-const BUILD = '202612172106';   // bump on every release so phones never reuse an old model
+const BUILD = '202612172114';   // bump on every release so phones never reuse an old model
 const url = n => BLOB[n] || (n + '?v=' + BUILD);
 const SIZES = {'ranch.glb':7665396,'ron.glb': 929768,'unicorn_blue.glb':1553872,'unicorn_dusty.glb':354080,'billy.glb':787480,'trough_long.glb':463360,'fence_game.glb':459052,
   'p_toolrack.glb':357852,'p_crates.glb':384104,'p_sacks.glb':555896,'p_saddle.glb':443600,'p_jugpallet.glb':414444,'p_bottling.glb':477748,'p_wheelbarrow.glb':472080,'p_barrelpallet.glb':474568,'p_buckets.glb':469756,'p_haybales.glb':552724,'p_sack.glb':206224};
@@ -518,7 +518,7 @@ const brass = new THREE.MeshStandardMaterial({color: 0xffc35a, roughness: 0.2, m
   lampGlass = std(0xfff0d0, 0.3, 0, [0xffcf86, 2.4]), winGlass = std(0xd6ecff, 0.2, 0, [0xbfe3ff, 0.8]), portGlass = std(0xffe6c0, 0.3, 0, [0xffb86e, 1.4]),
   btnR = std(0xff6b8f, 0.4, 0, [0xff4f7a, 1.2]), btnG = std(0x9dffb4, 0.4, 0, [0x5cff8a, 1.0]), btnB = std(0x8fd8ff, 0.4, 0, [0x52c4ff, 1.0]);
 const pinkIn = pinkP.clone(); pinkIn.side = THREE.DoubleSide;
-const wallPink = mPink.clone(); wallPink.color.set(0xe6d3da); const hallFloor = mFloor.clone(); hallFloor.color.set(0xeadfd6);   // calmer walls so the machine stands out
+const wallPink = mPink.clone(); wallPink.color.set(0xe6d3da); const hallFloor = mFloor.clone(); hallFloor.color.set(0xd8c8bc);   // calmer walls so the machine stands out
 
 // geometry with UVs in metres (so the barn's tiling textures line up the way they do on the barn)
 function box(w, h, d, s = 1, o = [0, 0, 0]) {
@@ -541,12 +541,13 @@ const root = new THREE.Group(); scene.add(root);
 
 // ---- the hall: x -7..7, z -23.6..-34, 6.2 m to the eaves, 9.2 m to the ridge
 const HW = 7, ZF = -23.6, ZB = -34.0, EAVE = 6.2, RIDGE = 9.2, T = 0.16;
-wbox(-HW - T / 2, 0, ZB, -HW + T / 2, EAVE, ZF, wallPink);                                   // west wall
-wbox(HW - T / 2, 0, ZB, HW + T / 2, EAVE, -30.8, wallPink);                                   // east wall, with the hatch to the dock
-wbox(HW - T / 2, 0, -29.2, HW + T / 2, EAVE, ZF, wallPink);
-wbox(HW - T / 2, 1.95, -30.8, HW + T / 2, EAVE, -29.2, wallPink);
-const gable = pts => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return new THREE.ExtrudeGeometry(s, {depth: T, bevelEnabled: false}); };
-put(gable([[-HW, 0], [HW, 0], [HW, EAVE], [0, RIDGE], [-HW, EAVE]]), wallPink, 0, 0, ZB - T);   // back wall
+wbox(-HW - T / 2, 0, ZB, -HW, EAVE, ZF, wallPink); wbox(-HW, 0, ZB, -HW + T / 2, EAVE, ZF, mTrim);                                   // west wall
+wbox(HW, 0, ZB, HW + T / 2, EAVE, -30.8, wallPink); wbox(HW - T / 2, 0, ZB, HW, EAVE, -30.8, mTrim);                                   // east wall, with the hatch to the dock
+wbox(HW, 0, -29.2, HW + T / 2, EAVE, ZF, wallPink); wbox(HW - T / 2, 0, -29.2, HW, EAVE, ZF, mTrim);
+wbox(HW, 1.95, -30.8, HW + T / 2, EAVE, -29.2, wallPink); wbox(HW - T / 2, 1.95, -30.8, HW, EAVE, -29.2, mTrim);
+const gable = (pts, dep = T) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return new THREE.ExtrudeGeometry(s, {depth: dep, bevelEnabled: false}); };
+put(gable([[-HW, 0], [HW, 0], [HW, EAVE], [0, RIDGE], [-HW, EAVE]], T / 2), wallPink, 0, 0, ZB - T);   // back wall: pink outside
+put(gable([[-HW, 0], [HW, 0], [HW, EAVE], [0, RIDGE], [-HW, EAVE]], T / 2), mTrim, 0, 0, ZB - T / 2);   // white boards inside
 // front wall: open where the old back room meets it, cut to the old roof's gambrel profile
 put(gable([[-HW, 0], [-5, 0], [-5, 4.3], [-3.2, 6.05], [0, 7.25], [3.2, 6.05], [5, 4.3], [5, 0], [HW, 0], [HW, EAVE], [0, RIDGE], [-HW, EAVE]]), wallPink, 0, 0, ZF - T / 2);
 // roof: shingles outside, boards inside
@@ -570,7 +571,7 @@ for (const [x, z, sd] of [[-HW, -26.0, -1], [-HW, -31.4, -1], [HW, -26.0, 1]]) {
   wbox(x - 0.14, 2.3, z - 0.85, x + 0.14, 2.4, z + 0.85, mTrim); wbox(x - 0.14, 4.0, z - 0.85, x + 0.14, 4.1, z + 0.85, mTrim);
   wbox(x - 0.13, 3.17, z - 0.75, x + 0.13, 3.23, z + 0.75, mTrim); wbox(x - 0.13, 2.4, z - 0.03, x + 0.13, 4.0, z + 0.03, mTrim); }
 // pendant lamps on the trusses
-for (const [x, z] of [[-3.6, -25.4], [3.6, -25.4], [-4.6, -33.2], [4.6, -29.25]]) {
+for (const [x, z] of [[-3.6, -25.4], [3.6, -25.4], [-4.6, -33.2]]) {
   rod(V(x, 5.9, z), V(x, 4.95, z), 0.015, iron, 6); put(new THREE.ConeGeometry(0.32, 0.26, 20, 1, true), pinkIn, x, 4.85, z);
   put(new THREE.SphereGeometry(0.13, 16, 10), lampGlass, x, 4.72, z); }
 for (const x of [-0.95, 0.95]) rod(V(x, 5.9, -25.4), V(x, 5.45, -25.4), 0.02, brass);
@@ -746,8 +747,8 @@ const tubeB = glassTube([V(-0.35, 6.0, -31.1), V(0.3, 6.8, -31.0), V(1.6, 6.95, 
 const HXp = 2.9, HZ = -30.0;
 put(new THREE.SphereGeometry(0.64, 32, 16), pinkP, HXp, 2.82, HZ, 0, 0, 0, [1, 0.72, 1]); ring(0.64, 0.06, brass, HXp, 2.82, HZ);
 cyl(0.22, 0.2, copper, HXp, 3.35, HZ, 0, 0, 0, 16);
-wbox(HXp - 0.85, 2.28, HZ - 0.16, HXp + 0.85, 2.45, HZ + 0.16, copper);
-for (const dx of [-0.6, 0, 0.6]) { cyl(0.11, 0.26, brass, HXp + dx, 2.14, HZ, 0, 0, 0, 20); put(new THREE.SphereGeometry(0.11, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), brass, HXp + dx, 2.01, HZ); ring(0.13, 0.03, cream, HXp + dx, 2.2, HZ); }
+cyl(0.24, 0.2, brass, HXp, 2.38, HZ, 0, 0, 0, 24); ring(0.25, 0.04, cream, HXp, 2.38, HZ);
+for (const dx of [0]) { cyl(0.13, 0.3, brass, HXp + dx, 2.14, HZ, 0, 0, 0, 20); put(new THREE.SphereGeometry(0.11, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), brass, HXp + dx, 2.01, HZ); ring(0.13, 0.03, cream, HXp + dx, 2.2, HZ); }
 for (const dx of [-1.0, 1.0]) { wbox(HXp + dx - 0.09, 0, HZ - 0.85, HXp + dx + 0.09, 2.7, HZ - 0.67, pinkD); }
 wbox(HXp - 1.1, 2.55, HZ - 0.86, HXp + 1.1, 2.7, HZ - 0.66, brass); rod(V(HXp, 2.62, HZ - 0.7), V(HXp, 2.62, HZ - 0.1), 0.05, brass);
 const pour = (() => { const m = tubeMat(); m.uniforms.len.value = 0.4;
@@ -822,7 +823,7 @@ wbox(4.0, KY + 0.5, KZ0 - 0.05, 6.7, KY + 2.2, KZ0 + 0.03, mBeam);
 { const b = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.5), new THREE.MeshStandardMaterial({map: chalkTex, roughness: 0.9})); b.position.set(5.35, KY + 1.35, KZ0 + 0.04); root.add(b); }
 
 // ---- odds and ends: rug, hay, the vent stack on the roof
-{ const t = new THREE.TextureLoader().load(url('rug_tufted.webp')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;   // the UFD rug: Dusty in the middle
+{ const t = new THREE.TextureLoader().load(url('rug_tufted2.webp')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;   // the UFD rug: Dusty in the middle
   const rug = new THREE.Mesh(new THREE.CircleGeometry(1.55, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({map: t, roughness: 1, transparent: true, alphaTest: 0.5}));
   rug.position.set(-0.6, 0.05, -27.0); rug.receiveShadow = true; root.add(rug); }
 if (propG.haybales) for (const [x, z, d] of [[-6.1, -24.7, 90], [6.0, -24.8, 80], [6.1, -33.0, 0]]) {
@@ -855,6 +856,58 @@ if (MACH) {
   place('m_panel', 2.45, KY, KZ0 + 0.5);
   solidify(HXp, HZ, 2.1, 2.9, 0); solidify(PX, CZ0, 0.9, 2.2, 0);
 }
+
+const toyBarrelGeo = new THREE.LatheGeometry([[0, 0], [0.29, 0], [0.33, 0.12], [0.36, 0.4], [0.33, 0.68], [0.29, 0.8], [0.27, 0.8], [0.27, 0.74], [0, 0.74]].map(([r, h]) => new THREE.Vector2(r, h)), 32);
+const staveTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#d4945c' : '#c88650'; g.fillRect(i * 16, 0, 16, 64); g.fillStyle = 'rgba(90,50,25,.5)'; g.fillRect(i * 16, 0, 1.5, 64); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; })();
+const toyWood = new THREE.MeshPhysicalMaterial({map: staveTex, roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.3});
+// ---- decorating the hall: pink wainscot, string lights, neon sign, posters, flowers
+{ // pink plank wainscot with a cream rail, on the inside of the walls
+  const W = 1.15, IN = HW - T / 2 - 0.012;
+  wbox(-IN - 0.02, 0, ZB + 0.1, -IN, W, ZF - 0.05, mPink); wbox(-IN - 0.05, W, ZB + 0.1, -IN, W + 0.09, ZF - 0.05, cream);
+  wbox(IN, 0, ZB + 0.1, IN + 0.02, W, -30.85, mPink); wbox(IN, 0, -29.15, IN + 0.02, W, ZF - 0.05, mPink);
+  wbox(IN, W, ZB + 0.1, IN + 0.05, W + 0.09, -30.85, cream); wbox(IN, W, -29.15, IN + 0.05, W + 0.09, ZF - 0.05, cream);
+  wbox(-IN, 0, ZB + 0.012, IN, W, ZB + 0.032, mPink); wbox(-IN, W, ZB + 0.012, IN, W + 0.09, ZB + 0.06, cream);
+}
+// warm string lights draped along the trusses
+{ const bulbs = []; const wireM = new THREE.MeshBasicMaterial({color: 0x3a2a30});
+  for (const z of [-25.4, -29.25, -33.2]) { const pts = [];
+    for (let i = 0; i <= 28; i++) { const t = i / 28, x = -HW + 0.25 + t * (2 * HW - 0.5), sag = 0.55 * (1 - Math.pow(2 * t - 1, 2)) + 0.25 * (1 - Math.pow(((4 * t) % 1) * 2 - 1, 2));
+      pts.push(V(x, 5.86 - sag, z + 0.12)); if (i % 2 === 1) bulbs.push(pts[pts.length - 1].clone().add(V(0, -0.06, 0))); }
+    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.008, 4), wireM); }
+  const bm = new THREE.MeshBasicMaterial({color: new THREE.Color(2.2, 1.55, 0.9)});
+  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 10, 8), bm, bulbs.length); const m4 = new THREE.Matrix4();
+  bulbs.forEach((p, i) => { m4.makeTranslation(p.x, p.y, p.z); inst.setMatrixAt(i, m4); }); root.add(inst); }
+// neon sign on the back gable
+{ const c = document.createElement('canvas'); c.width = 1024; c.height = 360; const g = c.getContext('2d');
+  g.lineJoin = g.lineCap = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const neon = (txt, y, size, col) => { g.font = `700 ${size}px "Comic Sans MS", "Arial Rounded MT Bold", sans-serif`;
+    for (const [w, a] of [[34, 0.12], [20, 0.25], [9, 0.6]]) { g.strokeStyle = col; g.globalAlpha = a; g.lineWidth = w; g.strokeText(txt, 512, y); }
+    g.globalAlpha = 1; g.lineWidth = 4; g.strokeStyle = '#ffffff'; g.strokeText(txt, 512, y); };
+  neon('FART', 105, 140, '#ff5fb0'); neon('EXTRACTOR', 255, 120, '#5fd8ff');
+  for (const [x, y] of [[120, 90], [905, 100], [150, 280], [880, 270]]) { g.fillStyle = '#ffe680'; g.beginPath(); for (let k = 0; k < 8; k++) { const r = k % 2 ? 9 : 26, a = k * Math.PI / 4; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(box(3.5, 1.35, 0.06), phys(0x3b2340, 0.6, 0.2)); board.position.set(3.7, 6.75, ZB + 0.04); root.add(board);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.2), new THREE.MeshBasicMaterial({map: t, transparent: true, color: new THREE.Color(1.6, 1.6, 1.6)}));
+  sign.position.set(3.7, 6.75, ZB + 0.08); root.add(sign); }
+// gold-framed Dusty posters
+{ const lt = new THREE.TextureLoader().load(url('dusty_logo.jpg')); lt.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.MeshStandardMaterial({map: lt, roughness: 0.6});
+  for (const [x, y, z, ry, s] of [[-HW + T / 2 + 0.03, 3.2, -28.7, Math.PI / 2, 1.3], [HW - T / 2 - 0.03, 3.25, -27.5, -Math.PI / 2, 1.0], [-4.6, 3.6, ZB + 0.05, 0, 1.2]]) {
+    const gp = new THREE.Group(); gp.position.set(x, y, z); gp.rotation.y = ry; root.add(gp);
+    const fr = new THREE.Mesh(box(s + 0.16, s + 0.16, 0.06), brass); gp.add(fr);
+    const mat = new THREE.Mesh(box(s + 0.04, s + 0.04, 0.02), cream); mat.position.z = 0.03; gp.add(mat);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(s - 0.04, s - 0.04), pm); pic.position.z = 0.045; gp.add(pic); } }
+// flower boxes under the windows and flower barrels by the way in
+{ const petals = [phys(0xff8fbf, 0.5, 0.3), phys(0xffffff, 0.5, 0.3), phys(0xffc2dc, 0.5, 0.3)], leaf = phys(0x6fbf73, 0.6, 0.2);
+  const bloomAt = (x, y, z, w, d, n) => { for (let i = 0; i < n; i++) { const px = x + (Math.random() - 0.5) * w, pz = z + (Math.random() - 0.5) * d, py = y + Math.random() * 0.12;
+      put(new THREE.SphereGeometry(0.07 + Math.random() * 0.04, 10, 8), petals[i % 3], px, py, pz); if (i % 2) put(new THREE.SphereGeometry(0.06, 8, 6), leaf, px + 0.05, py - 0.06, pz + 0.04); } };
+  for (const [x, z, sd] of [[-HW, -26.0, 1], [-HW, -31.4, 1], [HW, -26.0, -1]]) { const bx = x + sd * (T / 2 + 0.16);
+    wbox(bx - 0.15, 2.0, z - 0.7, bx + 0.15, 2.25, z + 0.7, cream); wbox(bx - 0.17, 2.22, z - 0.72, bx + 0.17, 2.27, z + 0.72, brass);
+    bloomAt(bx, 2.32, z, 0.22, 1.3, 26); }
+  for (const [x, z] of [[-4.4, -24.3], [4.4, -24.3]]) { put(toyBarrelGeo, toyWood, x, 0, z); ring(0.34, 0.03, brass, x, 0.16, z); ring(0.34, 0.03, brass, x, 0.64, z);
+    put(new THREE.SphereGeometry(0.27, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), leaf, x, 0.74, z, 0, 0, 0, [1, 0.5, 1]); bloomAt(x, 0.84, z, 0.45, 0.45, 22); solidify(x, z, 0.8, 0.8, 0); } }
 
 // ---- soft shadows where things meet the floor (the hall has no sun inside)
 { const sm = new THREE.MeshBasicMaterial({color: 0x2a0f1e, map: dot, transparent: true, opacity: 0.42, depthWrite: false});
@@ -893,11 +946,6 @@ const bGeo = toFloat(bSrc), dGeo = toFloat(dSrc); bGeo.computeBoundingBox();
 const BW = 0.3, BH = 0.8;
 const dMat = dSrc.material.clone(); dMat.emissive = new THREE.Color(0xffffff); dMat.emissiveMap = dMat.map; if (!dMat.map) dMat.emissive = dMat.color.clone(); dMat.emissiveIntensity = 0.5;
 const lidGeo = new THREE.CylinderGeometry(BW * 0.88, BW * 0.88, 0.05, 28);
-const toyBarrelGeo = new THREE.LatheGeometry([[0, 0], [0.29, 0], [0.33, 0.12], [0.36, 0.4], [0.33, 0.68], [0.29, 0.8], [0.27, 0.8], [0.27, 0.74], [0, 0.74]].map(([r, h]) => new THREE.Vector2(r, h)), 32);
-const staveTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
-  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#d4945c' : '#c88650'; g.fillRect(i * 16, 0, 16, 64); g.fillStyle = 'rgba(90,50,25,.5)'; g.fillRect(i * 16, 0, 1.5, 64); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; })();
-const toyWood = new THREE.MeshPhysicalMaterial({map: staveTex, roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.3});
 const dustTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   for (let i = 0; i < 400; i++) { g.fillStyle = `hsl(${Math.random() * 360},90%,${65 + Math.random() * 20}%)`; g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 5, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
